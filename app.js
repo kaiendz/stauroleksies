@@ -109,8 +109,9 @@ function drawStrip() {
   w.keys.forEach((k, i) => {
     const e = box.children[i], g = cells[k].el.classList;
     e.dataset.s = k; e.textContent = val(k);
-    e.className = ['cur', 'right', 'wrong', 'shown'].filter(c => g.contains(c)).join(' ');
-    e.setAttribute('aria-label', `Γράμμα ${i + 1} από ${w.a.length}: ${val(k) || 'κενό'}`);
+    const can = val(k) && !locked(k);
+    e.className = ['cur', 'right', 'wrong', 'shown'].filter(c => g.contains(c)).join(' ') + (can ? ' can' : '');
+    e.setAttribute('aria-label', `Γράμμα ${i + 1} από ${w.a.length}: ${val(k) || 'κενό'}${can ? ', πάτα για να σβηστεί' : ''}`);
   });
 }
 function buildKeys() {
@@ -205,6 +206,7 @@ function step(by) {
 }
 function tap(k) {
   const o = cells[k], other = o.words.find(x => x !== w);
+  if (k === cur && val(k) && !locked(k)) return remove(k);   // δεύτερο πάτημα στο ίδιο γράμμα
   if (k === cur && other) return pick(other, k);
   pick(o.words.includes(w) ? w : o.words[0], k);
 }
@@ -220,6 +222,12 @@ function type(ch) {
   const i = w.keys.indexOf(cur), rest = w.keys.slice(i + 1);
   cur = rest.find(k => !val(k)) || w.keys.find(k => !val(k)) || rest.find(k => !locked(k)) || cur;
   draw(); reveal();
+}
+// Πάτημα σε γραμμένο γράμμα: σβήνει και ο δείκτης μένει εκεί για το σωστό.
+function remove(k) {
+  if (val(k) && locked(k)) { if (!S.done) toast('Αυτό το γράμμα είναι σωστό', 1500); return; }
+  if (val(k)) { delete S.v[k]; wrong.delete(k); save(); }
+  pick(w, k);
 }
 function erase() {
   if (S.done) return;
@@ -243,7 +251,7 @@ function after(touched) {
   }
   if (good.length) navigator.vibrate?.(30);
   if (good.some(x => x !== w)) toast(good.includes(w) ? 'Σωστά! Βρήκες δύο λέξεις μαζί.' : 'Βρήκες και μια δεύτερη λέξη!', 1800);
-  else if (!good.length && touched.includes(w) && filled(w)) toast('Κάτι δεν ταιριάζει ακόμα');
+  else if (!good.length && touched.includes(w) && filled(w)) toast('Κάτι δεν ταιριάζει. Πάτα ένα γράμμα για να σβηστεί.', 3500);
 }
 function win() {
   S.done = true; wrong.clear(); save(); draw();
@@ -318,10 +326,11 @@ function showHelp() {
 function showList() { dialog('Όλες οι ερωτήσεις', ''); clueList($('dlgBody')); $('dlgBody').querySelector('.sel')?.scrollIntoView({ block: 'center' }); }
 function showHow() {
   dialog('Πώς παίζεται', `<ol>
-    <li><b>Πάτα ένα τετράγωνο.</b> Η ερώτηση φαίνεται επάνω και η λέξη γίνεται γαλάζια.</li>
+    <li><b>Πάτα ένα τετράγωνο.</b> Η ερώτηση φαίνεται επάνω και η λέξη χρωματίζεται.</li>
     <li><b>Γράψε με τα μεγάλα γράμματα</b> της οθόνης. Αλλάζουν για κάθε λέξη και τόνοι δεν χρειάζονται.</li>
+    <li><b>Λάθος γράμμα;</b> Πάτα το στη σειρά με τα μεγάλα τετράγωνα και σβήνεται.</li>
     <li><b>Μόλις βρεις τη λέξη,</b> πάτα «Επόμενη λέξη». Με τα βέλη αλλάζεις ερώτηση όποτε θέλεις.</li>
-    <li><b>Πάτα ξανά το ίδιο τετράγωνο</b> για να αλλάξεις από οριζόντια σε κάθετα.</li>
+    <li><b>Πάτα ξανά το ίδιο άδειο τετράγωνο</b> για να αλλάξεις από οριζόντια σε κάθετα.</li>
     <li><b>Κόλλησες;</b> Πάτα Βοήθεια.</li></ol>
     <p>Ό,τι γράφεις αποθηκεύεται μόνο του. Μπορείς να σταματήσεις όποτε θέλεις.</p>
     <button class="primary" data-act="close">Κατάλαβα</button>`);
@@ -391,7 +400,7 @@ const goHome = () => { closeDlg(); if (location.hash) { history.replaceState(nul
 const ACT = {
   coach: endCoach,
   settings: showSettings, how: showHow, install: showInstall, help: showHelp, list: showList, close: closeDlg, home: goHome,
-  prev: () => step(-1), next: () => step(1), flip, del: erase,
+  prev: () => step(-1), next: () => step(1), flip,
   restart() {
     dialog('Από την αρχή;', `<p>Θα σβηστούν όλα τα γράμματα που έγραψες στο ${nameOf(P.id)}.</p><button class="opt" data-act="wipe">Ναι, σβήσ' τα</button><button class="opt" data-act="close">Όχι, άσ' τα όπως είναι</button>`);
   },
@@ -405,7 +414,7 @@ document.addEventListener('click', e => {
   if (d.act) ACT[d.act]();
   else if (d.key) type(d.key);
   else if (d.k) { tap(d.k); if (lesson === 2) endCoach(); }
-  else if (d.s) pick(w, d.s);
+  else if (d.s) remove(d.s);
   else if (d.w) { closeDlg(); pick(words[d.w]); }
   else if (d.help) { closeDlg(); HELP[d.help](); }
   else if (d.go) { if (location.hash.slice(1) === d.go) route(); else if (P) { history.replaceState(null, '', '#' + d.go); route(); } else location.hash = d.go; }
