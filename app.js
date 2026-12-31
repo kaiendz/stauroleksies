@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const LEVELS = { E: 'Εύκολα', M: 'Μέτρια', H: 'Δύσκολα' };
 const ONE = { E: 'Εύκολο', M: 'Μέτριο', H: 'Δύσκολο' };
-const DIR = ['Οριζόντια', 'Κάθετα'];
+const DIR = ['Οριζόντια', 'Κάθετα'], ARROW = ['→', '↓'];
 const ALPHA = ['ΑΒΓΔΕΖΗΘ', 'ΙΚΛΜΝΞΟΠ', 'ΡΣΤΥΦΧΨΩ'];
 const PHONE = ['ΕΡΤΥΘΙΟΠ', 'ΑΣΔΦΓΗΞΚΛ', 'ΖΧΨΩΒΝΜ'];
 // Για όσους έχουν κανονικό πληκτρολόγιο γυρισμένο στα αγγλικά.
@@ -53,9 +53,8 @@ function openPuzzle(id) {
   $('home').hidden = true; $('game').hidden = false;
   $('gameTitle').textContent = nameOf(id);
   document.title = nameOf(id) + ' – Σταυρόλεξα';
-  buildGrid();
+  buildGrid(); idle();
   pick(words.find(x => !right(x)) || words[0]);
-  if (!store.get('seen', false)) { store.set('seen', true); showHow(); }
 }
 
 function buildGrid() {
@@ -103,6 +102,17 @@ function lettersFor(x) {
   while (set.size < KEYCOUNT[P.id[0]]) { h = (h * 1103515245 + 12345) >>> 0; set.add(pool[(h >>> 8) % pool.length]); }
   return [...set].sort();
 }
+// Η λέξη σε μεγάλα τετράγωνα, δίπλα στα πλήκτρα: εκεί γράφει κανείς, το σταυρόλεξο μένει σαν χάρτης.
+function drawStrip() {
+  const box = $('strip'); box.style.setProperty('--n', w.a.length);
+  if (box.childElementCount !== w.a.length) box.innerHTML = '<button></button>'.repeat(w.a.length);
+  w.keys.forEach((k, i) => {
+    const e = box.children[i], g = cells[k].el.classList;
+    e.dataset.s = k; e.textContent = val(k);
+    e.className = ['cur', 'right', 'wrong', 'shown'].filter(c => g.contains(c)).join(' ');
+    e.setAttribute('aria-label', `Γράμμα ${i + 1} από ${w.a.length}: ${val(k) || 'κενό'}`);
+  });
+}
 function buildKeys() {
   const box = $('keys'), smart = cfg.letters === 'smart'; box.textContent = '';
   let rows = cfg.letters === 'phone' ? PHONE : ALPHA;
@@ -131,12 +141,19 @@ function draw() {
     e.classList.toggle('wrong', wrong.has(k));
     e.setAttribute('aria-label', `${o.words.map(x => x.n + ' ' + DIR[x.d]).join(', ')}: ${v || 'κενό'}${wrong.has(k) ? ', λάθος' : ''}`);
   }
+  drawStrip();
   const ok = right(w) && (cfg.auto || S.done);
-  $('clueMeta').textContent = `${w.n} ${DIR[w.d]} · ${ok ? 'Σωστό ✓' : w.a.length + ' γράμματα'}`;
+  // Όταν η λέξη βρεθεί, τα γράμματα δεν χρειάζονται: μένει μία μόνο προφανής κίνηση.
+  $('pad').classList.toggle('found', ok);
+  $('nextBig').firstChild.textContent = S.done ? 'Όλα τα σταυρόλεξα' : 'Επόμενη λέξη';
+  $('nextBig').dataset.act = S.done ? 'home' : 'next';
+  coach(ok);
+  $('clueMeta').textContent = `${w.n} ${DIR[w.d]} ${ARROW[w.d]} · ${ok ? 'Σωστό ✓' : w.a.length + ' γράμματα'}`;
   $('clueText').textContent = w.clue;
   $('clue').parentNode.classList.toggle('ok', ok);
   const n = words.filter(x => cfg.auto || S.done ? right(x) : filled(x)).length;
-  $('count').textContent = `${n} από ${words.length} λέξεις`;
+  const left = words.length - n;
+  $('count').textContent = !n ? `${words.length} λέξεις` : !left ? 'Λύθηκε' : left === 1 ? 'Μένει 1 λέξη' : left <= words.length / 2 ? `Μένουν ${left} λέξεις` : `${n} από ${words.length} λέξεις`;
   $('bar').style.width = 100 * n / words.length + '%';
   clueList($('side'));
 }
@@ -148,6 +165,21 @@ function clueList(box) {
     return `<button data-w="${i}" class="${x === w ? 'sel ' : ''}${f ? 'fin' : ''}"><b>${x.n}</b><span>${x.clue}</span>${f ? '<svg role="img" aria-label="Συμπληρωμένη"><use href="#i-check"/></svg>' : `<small>${x.a.length} γρ.</small>`}</button>`;
   }).join('')).join('') + '</div>';
   box.scrollTop = top;
+}
+// Οδηγίες την ώρα που χρειάζονται, μόνο στο πρώτο παιχνίδι: γράψε → επόμενη → διάλεξε ελεύθερα.
+let lesson = store.get('seen', false) ? 3 : 0;
+function coach(ok) {
+  if (lesson === 0 && ok) lesson = 1;
+  else if (lesson === 1 && !ok) lesson = 2;
+  $('coach').hidden = lesson > 2 || S.done;
+  $('coachText').textContent = ['Διάβασε την ερώτηση και πάτα τα γράμματα της απάντησης.', 'Τη βρήκες! Πάτα «Επόμενη λέξη».', 'Πάτα όποιο τετράγωνο θέλεις για να αλλάξεις λέξη. Αν κολλήσεις, πάτα Βοήθεια.'][lesson] || '';
+}
+function endCoach() { lesson = 3; store.set('seen', true); coach(false); }
+// Αν περάσει ώρα χωρίς κίνηση, το κουμπί της βοήθειας ξεχωρίζει διακριτικά. Δεν διακόπτει.
+let idleT;
+function idle() {
+  $('helpBtn').classList.remove('hint'); clearTimeout(idleT);
+  idleT = setTimeout(() => { if (P && !S.done && !right(w)) $('helpBtn').classList.add('hint'); }, 40000);
 }
 let toastT;
 function toast(t, ms = 2400) {
@@ -203,21 +235,23 @@ function erase() {
 function after(touched) {
   save();
   if (words.every(right)) return win();
-  if (Object.keys(cells).every(val)) return toast('Κάπου υπάρχει λάθος. Πάτα Βοήθεια και «Έλεγξε τα λάθη».', 4500);
+  if (Object.keys(cells).every(val)) return toast('Κάπου υπάρχει λάθος. Πάτα Βοήθεια και μετά «Έλεγξε τα λάθη».', 4500);
   if (!cfg.auto) return;
   const good = touched.filter(right);
   for (const x of good) for (const k of x.keys) {
     const e = cells[k].el; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
   }
-  if (good.length) toast('Σωστά!', 1100);
-  else if (touched.includes(w) && filled(w)) toast('Κάποιο γράμμα δεν ταιριάζει');
+  if (good.length) navigator.vibrate?.(30);
+  if (good.some(x => x !== w)) toast(good.includes(w) ? 'Σωστά! Βρήκες δύο λέξεις μαζί.' : 'Βρήκες και μια δεύτερη λέξη!', 1800);
+  else if (!good.length && touched.includes(w) && filled(w)) toast('Κάτι δεν ταιριάζει ακόμα');
 }
 function win() {
   S.done = true; wrong.clear(); save(); draw();
   setTimeout(() => {
+    const own = words.filter(x => !x.keys.some(k => S.shown.includes(k))).length;
     const list = PUZZLES[P.id[0]], next = list.slice(list.indexOf(P) + 1).concat(list).find(p => p !== P && !progress(p).done);
     dialog('Το έλυσες!', `<div class="win"><div class="stamp" aria-hidden="true">${[...'ΜΠΡΑΒΟ'].map(c => `<span>${c}</span>`).join('')}</div>
-      <strong>Μπράβο!</strong><p>Βρήκες και τις ${words.length} λέξεις.</p><br>
+      <strong>Μπράβο!</strong><p>${own === words.length ? `Βρήκες και τις ${own} λέξεις χωρίς καμία βοήθεια.` : own > 1 ? `Βρήκες ${own} από τις ${words.length} λέξεις χωρίς βοήθεια.` : 'Το σταυρόλεξο ολοκληρώθηκε.'}</p><br>
       ${next ? `<button class="primary big" data-go="${next.id}">Επόμενο: ${nameOf(next.id)}</button>` : ''}
       <button class="plain" data-act="home">Όλα τα σταυρόλεξα</button></div>`);
   }, 700);
@@ -270,20 +304,23 @@ const opt = (h, t, s) => `<button class="opt" data-help="${h}">${t}<small>${s}</
 function showHelp() {
   if (S.done) return toast('Το σταυρόλεξο είναι λυμένο');
   dialog('Βοήθεια', `<p>${w.n} ${DIR[w.d]}: <b>${w.clue}</b></p>` +
-    opt('letter', 'Δείξε μου ένα γράμμα', 'Γράφει το επόμενο γράμμα της λέξης') +
-    opt('few', 'Λιγότερα γράμματα', 'Αφήνει μόνο τα γράμματα που έχει η λέξη') +
+    opt('few', 'Λίγη βοήθεια', 'Κρύβει τα γράμματα που δεν έχει η λέξη') +
+    opt('letter', 'Ένα γράμμα', 'Γράφει ένα γράμμα της λέξης') +
+    opt('word', 'Όλη η λέξη', 'Τη συμπληρώνει ολόκληρη') +
+    '<details><summary>Περισσότερα</summary>' +
     opt('check', 'Έλεγξε τα λάθη', 'Δείχνει με κόκκινο τα λάθος γράμματα') +
-    opt('word', 'Δείξε όλη τη λέξη', 'Τη συμπληρώνει για σένα') +
     opt('say', 'Διάβασέ μου την ερώτηση', 'Την ακούς δυνατά') +
     opt('ask', 'Ρώτησε έναν δικό σου', 'Στέλνει την ερώτηση με μήνυμα') +
-    '<button class="plain" data-act="how" style="width:100%">Πώς παίζεται</button>');
+    '<button class="opt" data-act="how">Πώς παίζεται</button></details>');
+  if (few.has(w)) $('dlgBody').querySelector('[data-help=few]').remove();
+  if (Object.keys(cells).every(val)) $('dlgBody').querySelector('details').open = true;
 }
 function showList() { dialog('Όλες οι ερωτήσεις', ''); clueList($('dlgBody')); $('dlgBody').querySelector('.sel')?.scrollIntoView({ block: 'center' }); }
 function showHow() {
   dialog('Πώς παίζεται', `<ol>
     <li><b>Πάτα ένα τετράγωνο.</b> Η ερώτηση φαίνεται επάνω και η λέξη γίνεται γαλάζια.</li>
     <li><b>Γράψε με τα μεγάλα γράμματα</b> της οθόνης. Αλλάζουν για κάθε λέξη και τόνοι δεν χρειάζονται.</li>
-    <li><b>Πάτα τα βέλη</b> δίπλα στην ερώτηση για να πας στην επόμενη.</li>
+    <li><b>Μόλις βρεις τη λέξη,</b> πάτα «Επόμενη λέξη». Με τα βέλη αλλάζεις ερώτηση όποτε θέλεις.</li>
     <li><b>Πάτα ξανά το ίδιο τετράγωνο</b> για να αλλάξεις από οριζόντια σε κάθετα.</li>
     <li><b>Κόλλησες;</b> Πάτα Βοήθεια.</li></ol>
     <p>Ό,τι γράφεις αποθηκεύεται μόνο του. Μπορείς να σταματήσεις όποτε θέλεις.</p>
@@ -320,6 +357,10 @@ function mini(p, s) {
   }
   return `<svg class="mini" viewBox="0 0 ${p.cols} ${p.rows}" aria-hidden="true"><path class="off" d="${off}"/><path class="on" d="${on}"/></svg>`;
 }
+function leftOf(p) {
+  const v = progress(p).v, n = p.words.filter(([, r, c, d, a]) => [...a].some((ch, i) => v[key(r + i * d, c + i * (1 - d))] !== ch)).length;
+  return n === p.words.length ? '' : n === 1 ? ' · μένει 1 λέξη' : ` · μένουν ${n} λέξεις`;
+}
 function drawHome() {
   P = null; w = null;
   $('game').hidden = true; $('home').hidden = false; document.title = 'Σταυρόλεξα';
@@ -328,7 +369,7 @@ function drawHome() {
   $('resume').hidden = !target;
   if (target) {
     $('resume').dataset.go = target.id;
-    $('resume').innerHTML = `${mini(target, progress(target))}<span>${target === last ? 'Συνέχισε' : last ? 'Παίξε το επόμενο' : 'Ξεκίνα να παίζεις'}<small>${nameOf(target.id)}</small></span>`;
+    $('resume').innerHTML = `${mini(target, progress(target))}<span>${target === last ? 'Συνέχισε' : last ? 'Παίξε το επόμενο' : 'Ξεκίνα να παίζεις'}<small>${nameOf(target.id)}${leftOf(target)}</small></span>`;
   }
   $('levels').innerHTML = Object.keys(LEVELS).map(l => `<button data-level="${l}" aria-pressed="${l === cfg.level}">${LEVELS[l]}<small>${PUZZLES[l].filter(p => progress(p).done).length} από ${PUZZLES[l].length}</small></button>`).join('');
   const list = PUZZLES[cfg.level], st = list.map(progress);
@@ -348,6 +389,7 @@ const goHome = () => { closeDlg(); if (location.hash) { history.replaceState(nul
 
 /* ---------- Χειρισμός ---------- */
 const ACT = {
+  coach: endCoach,
   settings: showSettings, how: showHow, install: showInstall, help: showHelp, list: showList, close: closeDlg, home: goHome,
   prev: () => step(-1), next: () => step(1), flip, del: erase,
   restart() {
@@ -356,12 +398,14 @@ const ACT = {
   wipe() { S = { sig: sig(P), v: {}, shown: [], done: false }; wrong.clear(); few = new Set(); save(); closeDlg(); w = null; pick(words[0]); }
 };
 document.addEventListener('click', e => {
+  idle();
   const b = e.target.closest('button');
   if (!b) { if (e.target === $('dlg')) closeDlg(); return; }
   const d = b.dataset;
   if (d.act) ACT[d.act]();
   else if (d.key) type(d.key);
-  else if (d.k) tap(d.k);
+  else if (d.k) { tap(d.k); if (lesson === 2) endCoach(); }
+  else if (d.s) pick(w, d.s);
   else if (d.w) { closeDlg(); pick(words[d.w]); }
   else if (d.help) { closeDlg(); HELP[d.help](); }
   else if (d.go) { if (location.hash.slice(1) === d.go) route(); else if (P) { history.replaceState(null, '', '#' + d.go); route(); } else location.hash = d.go; }

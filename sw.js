@@ -1,5 +1,5 @@
 // Πρώτα από το δίκτυο (για να έρχονται οι νέες εκδόσεις), αλλιώς από τη μνήμη (για χωρίς ίντερνετ ή αργό σήμα).
-const CACHE = 'stavrolexa-v2';
+const CACHE = 'stavrolexa-v3';
 const FILES = ['./', 'style.css', 'app.js', 'puzzles.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/commissioner-greek-wght-normal.woff2', 'fonts/commissioner-latin-wght-normal.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });

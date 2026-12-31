@@ -61,13 +61,18 @@
       <button class="arrow" data-act="next" aria-label="Επόμενη ερώτηση"><svg><use href="#i-next"/></svg></button>
     </section>
     <div class="board" id="board"><div id="grid" role="group" aria-label="Σταυρόλεξο"></div></div>
-    <div class="pad">
+    <div class="pad" id="pad">
+      <div id="coach" hidden><span id="coachText" role="status"></span><button data-act="coach">Εντάξει</button></div>
+      <div id="strip" role="group" aria-label="Η απάντηση"></div>
+      <div class="input">
+        <div id="keys" role="group" aria-label="Γράμματα"></div>
+        <button id="nextBig" data-act="next">Επόμενη λέξη<svg><use href="#i-next"/></svg></button>
+      </div>
       <div class="actions">
-        <button class="help" data-act="help"><svg><use href="#i-help"/></svg>Βοήθεια</button>
+        <button class="help" id="helpBtn" data-act="help"><svg><use href="#i-help"/></svg>Βοήθεια</button>
         <button data-act="list" class="listbtn"><svg><use href="#i-list"/></svg>Ερωτήσεις</button>
         <button data-act="del"><svg><use href="#i-del"/></svg>Σβήσε</button>
       </div>
-      <div id="keys" role="group" aria-label="Γράμματα"></div>
     </div>
     <aside id="side" aria-label="Όλες οι ερωτήσεις"></aside>
   </div>
