@@ -1,18 +1,19 @@
-// Πρώτα από το δίκτυο (για να έρχονται οι νέες εκδόσεις), αλλιώς από τη μνήμη (για χωρίς ίντερνετ ή αργό σήμα).
-const CACHE = 'stavrolexa-v7';
+// Κάθε έκδοση κατεβαίνει ολόκληρη και μετά μπαίνει στη θέση της παλιάς. Έτσι ανοίγει αμέσως, παίζει χωρίς
+// ίντερνετ και δεν ανακατεύονται ποτέ αρχεία από δύο εκδόσεις. Το VERSION το γράφει το tools/version.py.
+const VERSION = '38b8bae26b';
+const CACHE = 'stavrolexa-' + VERSION;
 const FILES = ['./', 'style.css', 'app.js', 'puzzles.js', 'manifest.webmanifest', 'icons/icon.svg', 'bg/kafeneio.svg', 'bg/aigaio.svg', 'bg/elaionas.svg', 'bg/akropoli.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/commissioner-greek-wght-normal.woff2', 'fonts/commissioner-latin-wght-normal.woff2'];
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(async f => {
+  const r = await fetch(f + '?v=' + VERSION, { cache: 'reload' });
+  if (!r.ok) throw new Error(f);
+  await c.put(f, r);
+})))); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('stavrolexa-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  const net = fetch(e.request, { cache: 'no-cache' }).then(async r => {
-    if (r.ok) await (await caches.open(CACHE)).put(e.request, r.clone());
-    return r;
-  });
-  e.waitUntil(net.catch(() => {}));
-  const saved = () => caches.match(e.request, { ignoreSearch: true });
-  e.respondWith(Promise.race([net, new Promise(ok => setTimeout(ok, 3000))]).catch(() => null)
-    .then(async r => r || (await saved()) || net));
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  const page = e.request.mode === 'navigate' && /\/(index\.html)?$/.test(u.pathname);
+  e.respondWith(caches.open(CACHE).then(c => c.match(page ? './' : e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
 });

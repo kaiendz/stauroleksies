@@ -34,7 +34,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 :focus-visible{outline:4px solid #e08600;outline-offset:2px}
 h1,h2{font-weight:750;line-height:1.15;text-wrap:balance}
 svg{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 .top{background:var(--head);color:#fffaf0;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:calc(.3rem + env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) .3rem max(.6rem,env(safe-area-inset-left))}
 .top h1{font-size:1.15rem}
@@ -160,8 +159,6 @@ details summary{min-height:52px;display:flex;align-items:center;font-weight:700;
   .cluetext{min-height:3.6rem}.top{padding-block:0}.ttl{display:flex;gap:.6rem;align-items:baseline}
 }
 @media (max-height:640px) and (orientation:portrait){.cluetext{min-height:4.1rem}.ghost{min-height:40px}}
-@media (max-width:520px){.wide{display:none}}
-@media (min-width:521px){.narrow{display:none}}
 
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:92dvh;background:var(--panel);color:var(--ink);border-radius:18px 18px 0 0;overflow:auto;overscroll-behavior:contain}
 @media (min-width:700px){dialog{margin:auto;border-radius:18px}}
@@ -175,7 +172,7 @@ dialog::backdrop{background:#06140fcc}
 .opt small{display:block;font-weight:500;font-size:.92rem;color:var(--soft)}
 .opt:active{background:var(--sea2)}
 /* Όρθια οθόνη: όλος ο χώρος στο σταυρόλεξο. Η Βοήθεια πάει δίπλα στα γράμματα, η ερώτηση μαζεύεται. */
-@media (max-aspect-ratio:1/1),(max-width:559px){
+@media (max-aspect-ratio:999/1000),(max-width:559px){
   #strip,.gear{display:none!important}
   #game .top{padding-block:env(safe-area-inset-top) 0}#game .top{font-size:min(1rem,4.8vw);gap:.2em}#game .ghost{min-height:46px;padding:0 .3em}
   .ttl h1{font-size:1em;white-space:nowrap}.ttl small{font-size:.8em}
@@ -185,7 +182,7 @@ dialog::backdrop{background:#06140fcc}
   #clueNo{display:inline;background:var(--word);color:#22201a;border-radius:7px;padding:0 .4rem;margin-right:.4rem;white-space:nowrap}
   .pad{padding-top:8px;border-radius:16px 16px 0 0}
   .input{grid-template-columns:minmax(0,1fr) 3.7rem;gap:5px}
-  #nextBig{grid-column:1/3;z-index:1}.found .help{visibility:hidden}
+  #nextBig{grid-column:1/3;z-index:1}.found .help{visibility:hidden}.done .help{visibility:visible}.done #nextBig{grid-column:1;font-size:1.15rem}
   .help{grid-area:1/2;flex-direction:column;font-size:.8rem}.help svg{width:2em;height:2em}
   #keys.smart{--key:clamp(46px,7.8dvh,84px)}#keys.smart button{max-width:none;font-size:min(1.6rem,8vw)}
 }

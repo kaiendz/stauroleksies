@@ -162,7 +162,9 @@ function draw() {
   drawStrip();
   const ok = right(w) && (cfg.auto || S.done);
   // Όταν η λέξη βρεθεί, τα γράμματα δεν χρειάζονται: μένει μία μόνο προφανής κίνηση.
-  $('pad').classList.toggle('found', ok);
+  if (ok && !$('pad').classList.contains('found')) foundAt = Date.now();
+  $('pad').classList.toggle('found', ok); $('pad').classList.toggle('done', S.done);
+  $('helpBtn').dataset.act = S.done ? 'restart' : 'help'; $('helpBtn').lastChild.textContent = S.done ? 'Ξανά' : 'Βοήθεια';
   $('nextBig').firstChild.textContent = S.done ? 'Όλα τα σταυρόλεξα' : 'Επόμενη λέξη';
   $('nextBig').dataset.act = S.done ? 'home' : 'next';
   coach(ok);
@@ -215,15 +217,26 @@ function pick(x, k) {
   w = x; cur = k || x.keys.find(q => !val(q)) || x.keys[0];
   if (changed) buildKeys();
   draw(); reveal();
+  if (changed) showInSide();
+}
+// Στην πλατιά οθόνη η λίστα ακολουθεί τη λέξη.
+function showInSide() {
+  const box = $('side'), e = box.querySelector('.sel'); if (!e || !box.clientHeight) return;
+  const B = box.getBoundingClientRect(), r = e.getBoundingClientRect();
+  if (r.top < B.top || r.bottom > B.bottom) box.scrollTop += r.top - B.top - (B.height - r.height) / 2;
 }
 function step(by) {
-  const i = words.indexOf(w), n = words.length;
+  const i = words.indexOf(w), n = words.length, full = !cfg.auto && words.every(filled);
   for (let j = 1; j <= n; j++) {
     const x = words[(i + by * j + n * j) % n];
-    if (S.done || !(cfg.auto ? right(x) : filled(x)) || j === n) return pick(x);
+    if (S.done || full || !(cfg.auto ? right(x) : filled(x)) || j === n) return pick(x);
   }
 }
+// Το χέρι που τρέμει πατά συχνά δύο φορές: το δεύτερο πάτημα δεν πρέπει να κάνει κάτι άλλο.
+let foundAt = 0, removedAt = 0, removedK = null;
+const TWICE = 450;
 function tap(k) {
+  if (k === removedK && Date.now() - removedAt < TWICE) return;
   const o = cells[k], other = o.words.find(x => x !== w);
   if (o.words.includes(w) && val(k) && !locked(k)) return remove(k);   // γράμμα της λέξης που γράφουμε
   if (k === cur && other) return pick(other, k);
@@ -245,7 +258,7 @@ function type(ch) {
 // Πάτημα σε γραμμένο γράμμα: σβήνει και ο δείκτης μένει εκεί για το σωστό.
 function remove(k) {
   if (val(k) && locked(k)) { if (!S.done) toast('Αυτό το γράμμα είναι σωστό', 1500); return; }
-  if (val(k)) { delete S.v[k]; wrong.delete(k); save(); }
+  if (val(k)) { delete S.v[k]; wrong.delete(k); save(); removedK = k; removedAt = Date.now(); }
   pick(w, k);
 }
 function erase() {
@@ -274,9 +287,11 @@ function after(touched) {
 }
 function win() {
   S.done = true; wrong.clear(); save(); draw();
+  const solved = P;
   setTimeout(() => {
+    if (P !== solved || !S.done) return;   // έφυγε ήδη από το σταυρόλεξο
     const own = words.filter(x => !x.keys.some(k => S.shown.includes(k))).length;
-    const list = PUZZLES[P.id[0]], next = list.slice(list.indexOf(P) + 1).concat(list).find(p => p !== P && !progress(p).done);
+    const list = PUZZLES[P.id[0]], next = list.slice(list.indexOf(P) + 1).concat(list, ALL).find(p => p !== P && !progress(p).done);
     dialog('Το έλυσες!', `<div class="win"><div class="stamp" aria-hidden="true">${[...'ΜΠΡΑΒΟ'].map(c => `<span>${c}</span>`).join('')}</div>
       <strong>Μπράβο!</strong><p>${own === words.length ? `Βρήκες και τις ${own} λέξεις χωρίς καμία βοήθεια.` : own > 1 ? `Βρήκες ${own} από τις ${words.length} λέξεις χωρίς βοήθεια.` : 'Το σταυρόλεξο ολοκληρώθηκε.'}</p><br>
       ${next ? `<button class="primary big" data-go="${next.id}">Επόμενο: ${nameOf(next.id)}</button>` : ''}
@@ -291,6 +306,7 @@ const HELP = {
     if (!k) return toast('Αυτή η λέξη είναι ήδη σωστή');
     show([k]);
   },
+  clear() { w.keys.forEach(k => { if (!locked(k)) { delete S.v[k]; wrong.delete(k); } }); save(); pick(w); },
   word() { show(w.keys.filter((k, i) => val(k) !== w.a[i])); },
   few() { few.add(w); buildKeys(); toast('Έμειναν λιγότερα γράμματα'); },
   check() {
@@ -340,6 +356,7 @@ function showHelp() {
     opt('ask', 'Ρώτησε έναν δικό σου άνθρωπο', 'Στέλνει την ερώτηση με μήνυμα') +
     '<button class="opt" data-act="settings">Μέγεθος γραμμάτων και ρυθμίσεις</button>' +
     '<button class="opt" data-act="how">Πώς παίζεται</button></details>');
+  if (filled(w)) $('dlgBody').querySelector('p').insertAdjacentHTML('afterend', opt('clear', 'Σβήσε αυτή τη λέξη', 'Για να τη γράψεις από την αρχή'));
   if (few.has(w)) $('dlgBody').querySelector('[data-help=few]').remove();
   if (Object.keys(cells).every(val)) $('dlgBody').querySelector('p').after($('dlgBody').querySelector('[data-help=check]'));
 }
@@ -396,8 +413,9 @@ function leftOf(p) {
 function drawHome() {
   P = null; w = null;
   $('game').hidden = true; $('home').hidden = false; document.title = 'Σταυρόλεξα';
+  document.querySelector('[data-act=install]').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const last = cfg.last && byId(cfg.last), lp = last && progress(last);
-  const target = last && !lp.done ? last : PUZZLES[cfg.level].find(p => !progress(p).done);
+  const target = last && !lp.done ? last : PUZZLES[cfg.level].concat(ALL).find(p => !progress(p).done);
   $('resume').hidden = !target;
   if (target) {
     $('resume').dataset.go = target.id;
@@ -411,13 +429,16 @@ function drawHome() {
     return `<button class="tile ${st[i].done ? 'done' : part ? 'part' : ''}" data-go="${p.id}" aria-label="${nameOf(p.id)}${st[i].done ? ', λυμένο' : part ? ', μισό' : ''}">${mini(p, st[i])}<b>${i + 1}</b>${st[i].done ? '<small><svg><use href="#i-check"/></svg></small>' : part ? '<small>μισό</small>' : ''}</button>`;
   }).join('');
 }
+let stale = false;   // υπάρχει νεότερη έκδοση· μπαίνει όταν ο παίκτης βρεθεί στην αρχική
 function route() {
   closeDlg();
   if (window.speechSynthesis) speechSynthesis.cancel();
   const id = location.hash.slice(1);
-  if (byId(id)) openPuzzle(id); else { drawHome(); scrollTo(0, 0); }
+  if (byId(id)) openPuzzle(id); else { fromHome = false; if (stale) return location.reload(); drawHome(); scrollTo(0, 0); }
 }
-const goHome = () => { closeDlg(); if (location.hash) { history.replaceState(null, '', location.pathname + location.search); } route(); };
+// Το «Πίσω» της εφαρμογής κάνει ό,τι και το «πίσω» του κινητού, ώστε να μη μαζεύονται σελίδες στο ιστορικό.
+let fromHome = false;
+const goHome = () => { closeDlg(); if (fromHome) { fromHome = false; return history.back(); } if (location.hash) { history.replaceState(null, '', location.pathname + location.search); } route(); };
 
 /* ---------- Χειρισμός ---------- */
 const ACT = {
@@ -434,13 +455,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) { if (e.target === $('dlg')) closeDlg(); return; }
   const d = b.dataset;
+  if (b.id === 'nextBig' && Date.now() - foundAt < TWICE) return;
   if (d.act) ACT[d.act]();
   else if (d.key) type(d.key);
   else if (d.k) { tap(d.k); if (lesson === 2) endCoach(); }
   else if (d.s) remove(d.s);
   else if (d.w) { closeDlg(); pick(words[d.w]); }
   else if (d.help) { closeDlg(); HELP[d.help](); }
-  else if (d.go) { if (location.hash.slice(1) === d.go) route(); else if (P) { history.replaceState(null, '', '#' + d.go); route(); } else location.hash = d.go; }
+  else if (d.go) { if (location.hash.slice(1) === d.go) route(); else if (P) { history.replaceState(null, '', '#' + d.go); route(); } else { fromHome = true; location.hash = d.go; } }
   else if (d.level) { cfg.level = d.level; saveCfg(); drawHome(); }
   else if (d.set) {
     cfg[d.set] = JSON.parse(d.v); saveCfg(); applyCfg();
@@ -460,7 +482,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === 'Backspace') { e.preventDefault(); return erase(); }
-  if (e.key === 'Enter' && document.activeElement?.closest('.clue,.actions,.krow,.top,#side')) return;
+  if (e.key === 'Enter' && document.activeElement?.closest('.clue,.pad,.top,#side')) return;
   if (e.key === 'Enter') { e.preventDefault(); return step(e.shiftKey ? -1 : 1); }
   if (e.key.length !== 1) return;
   let ch = e.key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
@@ -475,5 +497,15 @@ document.fonts?.ready.then(fit);
 
 applyCfg();
 route();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const sw = navigator.serviceWorker; let had = !!sw.controller;
+  sw.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; }
+    stale = true; if (!P && !$('dlg').open) location.reload();
+  });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    // Το εικονίδιο στην οθόνη μένει ανοιχτό για μέρες: κοίτα για νέα έκδοση όταν ξανανοίγει.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 navigator.storage?.persist?.().catch(() => {});

@@ -11,6 +11,7 @@
 - `python3 tools/build.py --clues`: περνά διορθώσεις στις ερωτήσεις χωρίς να αλλάξουν τα σταυρόλεξα.
 - `python3 tools/scenes.py`: σχεδιάζει τα φόντα στο `bg/`.
 - `python3 tools/build.py`: ελέγχει τις λέξεις και ξαναφτιάχνει το `puzzles.js`. Αλλάζει τα σταυρόλεξα, άρα όσα έχουν μισολυθεί ξεκινούν από την αρχή.
+- Πριν από κάθε δημοσίευση: `python3 tools/version.py` και μετά `node tools/test.js` (θέλει Playwright). Χωρίς το πρώτο, όσοι έχουν ήδη το παιχνίδι δεν παίρνουν τις αλλαγές.
 - Δοκιμή τοπικά: `python3 -m http.server`
 
 Γραμματοσειρά: Commissioner (SIL Open Font License, `fonts/OFL.txt`).
