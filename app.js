@@ -15,12 +15,13 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
 };
-const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
+const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, read: false, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
 const saveCfg = () => store.set('cfg', cfg);
 const applyCfg = () => {
   document.documentElement.dataset.size = cfg.size;
   document.documentElement.toggleAttribute('data-dark', cfg.dark);
   document.documentElement.dataset.scene = cfg.scene;
+  document.documentElement.toggleAttribute('data-read', cfg.read);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--head').trim();
 };
 
@@ -271,13 +272,40 @@ function play(name) {
   } catch { /* χωρίς ήχο */ }
 }
 
+/* ---------- Ανάγνωση ---------- */
+const TTS = window.speechSynthesis;
+TTS?.getVoices();   // οι φωνές φορτώνουν στο παρασκήνιο
+let speech = null, readT, unlocked = false;
+const clueSpeech = () => `${w.clue}. ${w.a.length} γράμματα.`;
+function hush() { clearTimeout(readT); TTS?.cancel(); }
+// asked: το ζήτησε με πάτημα, άρα του λέμε αν δεν γίνεται.
+function speak(text, asked) {
+  if (!TTS) return asked && toast('Η συσκευή δεν μπορεί να διαβάσει δυνατά', 3500);
+  const voices = TTS.getVoices(), v = voices.find(x => /^el/i.test(x.lang));
+  if (voices.length && !v) return asked && toast('Η συσκευή δεν έχει ελληνική φωνή', 3500);
+  hush();
+  speech = new SpeechSynthesisUtterance(text); speech.lang = 'el-GR'; speech.rate = .85; if (v) speech.voice = v;
+  TTS.speak(speech); unlocked = true;
+}
+// Μικρή αναμονή, ώστε όποιος περνά γρήγορα τις ερωτήσεις να ακούει μόνο την τελευταία.
+function readClue() {
+  hush();
+  if (cfg.read && !S.done) readT = setTimeout(() => { if (P && w && !S.done) speak(clueSpeech()); }, 250);
+}
+// Το iPhone μιλά μόνο αν η πρώτη φορά γίνει μέσα σε πάτημα.
+function unlockSpeech() {
+  if (unlocked || !cfg.read || !TTS) return;
+  unlocked = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; TTS.speak(u);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
 /* ---------- Κίνηση ---------- */
 function pick(x, k) {
   const changed = x !== w;
   w = x; cur = k || x.keys.find(q => !val(q)) || x.keys[0];
   if (changed) buildKeys();
   draw(); reveal();
-  if (changed) showInSide();
+  if (changed) { showInSide(); readClue(); }
 }
 // Στην πλατιά οθόνη η λίστα ακολουθεί τη λέξη.
 function showInSide() {
@@ -347,7 +375,7 @@ function after(touched) {
   else if (!good.length && touched.includes(w) && filled(w)) { play('bad'); toast('Κάτι δεν ταιριάζει. Πάτα ένα γράμμα για να σβηστεί.', 3500); }
 }
 function win() {
-  S.done = true; wrong.clear(); save(); draw(); play('win');
+  hush(); S.done = true; wrong.clear(); save(); draw(); play('win');
   const solved = P;
   setTimeout(() => {
     if (P !== solved || !S.done) return;   // έφυγε ήδη από το σταυρόλεξο
@@ -382,13 +410,7 @@ const HELP = {
     try { await navigator.clipboard.writeText(text); toast('Η ερώτηση αντιγράφηκε. Επικόλλησέ την σε ένα μήνυμα.', 3500); }
     catch { dialog('Στείλε αυτό το μήνυμα', `<p style="white-space:pre-line">${text}</p>`); }
   },
-  say() {
-    if (!window.speechSynthesis) return toast('Η συσκευή δεν μπορεί να διαβάσει δυνατά');
-    const voices = speechSynthesis.getVoices(), v = voices.find(x => /^el/i.test(x.lang));
-    if (voices.length && !v) return toast('Η συσκευή δεν έχει ελληνική φωνή');
-    const u = new SpeechSynthesisUtterance(w.clue); u.lang = 'el-GR'; u.rate = .85; if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-  }
+  say() { speak(clueSpeech(), true); }
 };
 function show(ks) {
   const touched = new Set();
@@ -439,6 +461,7 @@ const group = (name, title, list) => `<div class="set"><p>${title}</p><div class
 function showSettings() {
   dialog('Ρυθμίσεις',
     group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
+    group('read', 'Να διαβάζεται δυνατά κάθε ερώτηση', [[true, 'Ναι'], [false, 'Όχι']]) +
     group('sound', 'Ήχοι', [[true, 'Ναι'], [false, 'Όχι']]) +
     (CAN_BUZZ ? group('haptic', IOS ? 'Δόνηση (σε όσα iPhone το επιτρέπουν)' : 'Δόνηση στα γράμματα', [[true, 'Ναι'], [false, 'Όχι']]) : '') +
     group('letters', 'Ποια γράμματα να φαίνονται', [['smart', 'Λίγα, για κάθε λέξη'], ['alpha', 'Όλα, αλφαβητικά'], ['phone', 'Όλα, όπως στο κινητό']]) +
@@ -495,7 +518,7 @@ function drawHome() {
 let stale = false;   // υπάρχει νεότερη έκδοση· μπαίνει όταν ο παίκτης βρεθεί στην αρχική
 function route() {
   closeDlg();
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  hush();
   const id = location.hash.slice(1);
   if (byId(id)) openPuzzle(id); else { fromHome = false; if (stale) return location.reload(); drawHome(); scrollTo(0, 0); }
 }
@@ -505,7 +528,7 @@ const goHome = () => { closeDlg(); if (fromHome) { fromHome = false; return hist
 
 /* ---------- Χειρισμός ---------- */
 const ACT = {
-  coach: endCoach,
+  coach: endCoach, say: HELP.say,
   settings: showSettings, how: showHow, install: showInstall, help: showHelp, list: showList, close: closeDlg, home: goHome,
   prev: () => step(-1), next: () => step(1), flip,
   restart() {
@@ -514,7 +537,7 @@ const ACT = {
   wipe() { S = { sig: sig(P), v: {}, shown: [], done: false }; wrong.clear(); few = new Set(); save(); closeDlg(); w = null; pick(words[0]); }
 };
 document.addEventListener('click', e => {
-  idle();
+  idle(); unlockSpeech();
   const b = e.target.closest('button');
   if (!b) { if (e.target === $('dlg')) closeDlg(); return; }
   const d = b.dataset;
@@ -531,6 +554,7 @@ document.addEventListener('click', e => {
     cfg[d.set] = JSON.parse(d.v); saveCfg(); applyCfg();
     if (d.set === 'sound') play('good');
     if (d.set === 'haptic') buzz('good');
+    if (d.set === 'read') { if (cfg.read) speak(P && !S.done ? clueSpeech() : 'Έτσι θα ακούγονται οι ερωτήσεις.', true); else hush(); }
     for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b);
     if (P) { buildKeys(); draw(); fit(); }
   }

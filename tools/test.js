@@ -6,6 +6,12 @@ let U,patch=(f,b)=>b;
 const server=http.createServer((q,r)=>{let f=decodeURIComponent(q.url.split('?')[0]);if(f==='/')f='/index.html';try{const b=fs.readFileSync(path.join(ROOT,path.normalize(f)));r.writeHead(200,{'content-type':MIME[path.extname(f)]||'text/plain'});r.end(patch(f,b,q))}catch{r.writeHead(404);r.end()}});
 let bad=0;const ok=(c,m)=>{if(!c||/^FAIL/.test(m))bad++;console.log(c?'ok  ':'FAIL',m)};
 const T={
+ async 'reading aloud: setting, each new question once, repeat, stop'(p){await p.addInitScript(()=>{window.SP=[];const T={getVoices:()=>[{lang:'el-GR'}],speak:u=>{if(u.volume)SP.push(u.text)},cancel(){}};Object.defineProperty(window,'speechSynthesis',{value:T});window.SpeechSynthesisUtterance=function(t){this.text=t;this.volume=1}});
+  await p.goto(U+'#E1');await p.reload();await p.waitForTimeout(400);const n0=await p.evaluate(()=>SP.length),hid=!await p.isVisible('.say');
+  await p.evaluate(()=>showSettings());await p.tap('[data-set=read][data-v=true]');await p.evaluate(()=>closeDlg());
+  const r=await p.evaluate(async()=>{const z=t=>new Promise(r=>setTimeout(r,t)),a=SP.splice(0).join();const first=clueSpeech();step(1);step(1);step(1);await z(350);const b=SP.splice(0),want=clueSpeech();type(w.a[0]);await z(350);return{a:a===first,b:b.length===1&&b[0]===want,typing:SP.length}});
+  await p.tap('.say');const rep=await p.evaluate(()=>SP.splice(0).length);const wide=await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);await p.screenshot({path:S+'/read.png'});
+  await p.evaluate(()=>{step(1);goHome()});await p.waitForTimeout(400);const home=await p.evaluate(()=>SP.length);const good=n0===0&&hid&&r.a&&r.b&&r.typing===0&&rep===1&&wide&&home===0;if(!good)console.log(JSON.stringify({n0,hid,...r,rep,wide,home}));return good},
  async 'haptics: Android pattern, setting, off'(p){await p.addInitScript(()=>{window.V=[];Object.defineProperty(Navigator.prototype,'vibrate',{value(x){V.push(JSON.stringify(x));return true},configurable:true})});await p.goto(U+'#E1');await p.reload();await p.waitForTimeout(200);
   const a=await p.evaluate(()=>w.a);for(const c of a)await p.tap(`[data-key=${c}]`);const v=await p.evaluate(()=>V.splice(0));
   await p.evaluate(()=>showSettings());await p.tap('[data-set=haptic][data-v=false]');await p.evaluate(()=>{V.length=0;closeDlg();step(1);type('Ψ')});const off=await p.evaluate(()=>V.length);
