@@ -51,13 +51,16 @@
   <header class="top">
     <button class="ghost" data-act="home"><svg><use href="#i-back"/></svg>Πίσω</button>
     <div class="ttl"><h1 id="gameTitle"></h1><small id="count"></small></div>
-    <button class="ghost" data-act="settings"><svg><use href="#i-gear"/></svg><span class="wide">Ρυθμίσεις</span><span class="sr narrow">Ρυθμίσεις</span></button>
+    <div class="tools">
+      <button class="ghost listbtn" data-act="list"><svg><use href="#i-list"/></svg>Ερωτήσεις</button>
+      <button class="ghost gear" data-act="settings"><svg><use href="#i-gear"/></svg>Ρυθμίσεις</button>
+    </div>
   </header>
   <div class="track" aria-hidden="true"><i id="bar"></i></div>
   <div class="play">
     <section class="clue" aria-label="Ερώτηση">
       <button class="arrow" data-act="prev" aria-label="Προηγούμενη ερώτηση"><svg><use href="#i-back"/></svg></button>
-      <button class="cluetext" data-act="flip" id="clue" aria-live="polite"><small id="clueMeta"></small><span id="clueText"></span></button>
+      <button class="cluetext" data-act="flip" id="clue" aria-live="polite"><small id="clueMeta"></small><span><b id="clueNo" aria-hidden="true"></b><span id="clueText"></span></span></button>
       <button class="arrow" data-act="next" aria-label="Επόμενη ερώτηση"><svg><use href="#i-next"/></svg></button>
     </section>
     <div class="board" id="board"><div id="grid" role="group" aria-label="Σταυρόλεξο"></div></div>
@@ -67,10 +70,7 @@
       <div class="input">
         <div id="keys" role="group" aria-label="Γράμματα"></div>
         <button id="nextBig" data-act="next">Επόμενη λέξη<svg><use href="#i-next"/></svg></button>
-      </div>
-      <div class="actions">
         <button class="help" id="helpBtn" data-act="help"><svg><use href="#i-help"/></svg>Βοήθεια</button>
-        <button data-act="list" class="listbtn"><svg><use href="#i-list"/></svg>Ερωτήσεις</button>
       </div>
     </div>
     <aside id="side" aria-label="Όλες οι ερωτήσεις"></aside>

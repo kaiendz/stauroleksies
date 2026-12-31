@@ -111,7 +111,7 @@ function reveal() {
 
 // Τα γράμματα της λέξης μαζί με μερικά «ξένα», πάντα τα ίδια για την ίδια λέξη.
 // Το πλήθος είναι σταθερό ανά επίπεδο, ώστε το σταυρόλεξο να μη μετακινείται από λέξη σε λέξη.
-const KEYCOUNT = { E: 10, M: 12, H: 14 };
+const KEYCOUNT = { E: 10, M: 12, H: 12 };
 function lettersFor(x) {
   const set = new Set(x.a), pool = [...'ΑΕΗΙΟΥΩΚΛΜΝΠΡΣΤΑΕΙΟΣΤΒΓΔΘΦΧΖΞΨ'];
   let h = 7; for (const c of x.a + x.n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -156,6 +156,7 @@ function draw() {
     e.classList.toggle('shown', S.shown.includes(k));
     e.classList.toggle('right', !!ok && !S.shown.includes(k));
     e.classList.toggle('wrong', wrong.has(k));
+    e.classList.toggle('can', !!v && w.keys.includes(k) && !locked(k));
     e.setAttribute('aria-label', `${o.words.map(x => x.n + ' ' + DIR[x.d]).join(', ')}: ${v || 'κενό'}${wrong.has(k) ? ', λάθος' : ''}`);
   }
   drawStrip();
@@ -165,6 +166,8 @@ function draw() {
   $('nextBig').firstChild.textContent = S.done ? 'Όλα τα σταυρόλεξα' : 'Επόμενη λέξη';
   $('nextBig').dataset.act = S.done ? 'home' : 'next';
   coach(ok);
+  $('clueNo').textContent = `${w.n} ${ARROW[w.d]}`;
+  $('clue').classList.toggle('long', w.clue.length > 46);
   $('clueMeta').textContent = `${w.n} ${DIR[w.d]} ${ARROW[w.d]} ${ok ? 'Σωστό ✓' : w.a.length + ' γράμματα'}`;
   $('clueText').textContent = w.clue;
   $('clue').parentNode.classList.toggle('ok', ok);
@@ -222,7 +225,7 @@ function step(by) {
 }
 function tap(k) {
   const o = cells[k], other = o.words.find(x => x !== w);
-  if (k === cur && val(k) && !locked(k)) return remove(k);   // δεύτερο πάτημα στο ίδιο γράμμα
+  if (o.words.includes(w) && val(k) && !locked(k)) return remove(k);   // γράμμα της λέξης που γράφουμε
   if (k === cur && other) return pick(other, k);
   pick(o.words.includes(w) ? w : o.words[0], k);
 }
@@ -335,6 +338,7 @@ function showHelp() {
     opt('check', 'Έλεγξε τα λάθη', 'Δείχνει με κόκκινο τα λάθος γράμματα') +
     opt('say', 'Διάβασέ μου την ερώτηση', 'Την ακούς δυνατά') +
     opt('ask', 'Ρώτησε έναν δικό σου άνθρωπο', 'Στέλνει την ερώτηση με μήνυμα') +
+    '<button class="opt" data-act="settings">Μέγεθος γραμμάτων και ρυθμίσεις</button>' +
     '<button class="opt" data-act="how">Πώς παίζεται</button></details>');
   if (few.has(w)) $('dlgBody').querySelector('[data-help=few]').remove();
   if (Object.keys(cells).every(val)) $('dlgBody').querySelector('p').after($('dlgBody').querySelector('[data-help=check]'));
@@ -344,7 +348,7 @@ function showHow() {
   dialog('Πώς παίζεται', `<ol>
     <li><b>Πάτα ένα τετράγωνο.</b> Η ερώτηση φαίνεται επάνω και η λέξη χρωματίζεται.</li>
     <li><b>Γράψε με τα μεγάλα γράμματα</b> της οθόνης. Τόνοι δεν χρειάζονται.</li>
-    <li><b>Λάθος γράμμα;</b> Πάτα το στη σειρά με τα μεγάλα τετράγωνα και σβήνεται.</li>
+    <li><b>Λάθος γράμμα;</b> Πάτα το και σβήνεται.</li>
     <li><b>Μόλις βρεις τη λέξη,</b> πάτα «Επόμενη λέξη». Με τα βέλη αλλάζεις ερώτηση όποτε θέλεις.</li>
     <li><b>Πάτα ξανά το ίδιο άδειο τετράγωνο</b> για να αλλάξεις από οριζόντια σε κάθετα.</li>
     <li><b>Κόλλησες;</b> Πάτα «Βοήθεια».</li></ol>
