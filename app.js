@@ -148,7 +148,7 @@ function draw() {
   $('nextBig').firstChild.textContent = S.done ? 'Όλα τα σταυρόλεξα' : 'Επόμενη λέξη';
   $('nextBig').dataset.act = S.done ? 'home' : 'next';
   coach(ok);
-  $('clueMeta').textContent = `${w.n} ${DIR[w.d]} ${ARROW[w.d]} · ${ok ? 'Σωστό ✓' : w.a.length + ' γράμματα'}`;
+  $('clueMeta').textContent = `${w.n} ${DIR[w.d]} ${ARROW[w.d]} ${ok ? 'Σωστό ✓' : w.a.length + ' γράμματα'}`;
   $('clueText').textContent = w.clue;
   $('clue').parentNode.classList.toggle('ok', ok);
   const n = words.filter(x => cfg.auto || S.done ? right(x) : filled(x)).length;
@@ -172,7 +172,7 @@ function coach(ok) {
   if (lesson === 0 && ok) lesson = 1;
   else if (lesson === 1 && !ok) lesson = 2;
   $('coach').hidden = lesson > 2 || S.done;
-  $('coachText').textContent = ['Διάβασε την ερώτηση και πάτα τα γράμματα της απάντησης.', 'Τη βρήκες! Πάτα «Επόμενη λέξη».', 'Πάτα όποιο τετράγωνο θέλεις για να αλλάξεις λέξη. Αν κολλήσεις, πάτα Βοήθεια.'][lesson] || '';
+  $('coachText').textContent = ['Διάβασε την ερώτηση και πάτα τα γράμματα της απάντησης.', 'Τη βρήκες! Πάτα «Επόμενη λέξη».', 'Κόλλησες; Πάτα Βοήθεια ή διάλεξε άλλη λέξη.'][lesson] || '';
 }
 function endCoach() { lesson = 3; store.set('seen', true); coach(false); }
 // Αν περάσει ώρα χωρίς κίνηση, το κουμπί της βοήθειας ξεχωρίζει διακριτικά. Δεν διακόπτει.
