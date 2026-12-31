@@ -1,0 +1,381 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const LEVELS = { E: 'Εύκολα', M: 'Μέτρια', H: 'Δύσκολα' };
+const ONE = { E: 'Εύκολο', M: 'Μέτριο', H: 'Δύσκολο' };
+const DIR = ['Οριζόντια', 'Κάθετα'];
+const ALPHA = ['ΑΒΓΔΕΖΗΘ', 'ΙΚΛΜΝΞΟΠ', 'ΡΣΤΥΦΧΨΩ'];
+const PHONE = ['ΕΡΤΥΘΙΟΠ', 'ΑΣΔΦΓΗΞΚΛ', 'ΖΧΨΩΒΝΜ'];
+// Για όσους έχουν κανονικό πληκτρολόγιο γυρισμένο στα αγγλικά.
+const LATIN = { A: 'Α', B: 'Β', G: 'Γ', D: 'Δ', E: 'Ε', Z: 'Ζ', H: 'Η', U: 'Θ', I: 'Ι', K: 'Κ', L: 'Λ', M: 'Μ', N: 'Ν', J: 'Ξ', O: 'Ο', P: 'Π', R: 'Ρ', S: 'Σ', W: 'Σ', T: 'Τ', Y: 'Υ', F: 'Φ', X: 'Χ', C: 'Ψ', V: 'Ω' };
+
+/* ---------- Αποθήκευση ---------- */
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
+};
+const cfg = Object.assign({ size: 1, keys: 'alpha', auto: true, dark: false, level: 'E', last: null }, store.get('cfg', {}));
+const saveCfg = () => store.set('cfg', cfg);
+const applyCfg = () => {
+  document.documentElement.dataset.size = cfg.size;
+  document.documentElement.toggleAttribute('data-dark', cfg.dark);
+};
+
+const ALL = Object.values(PUZZLES).flat();
+const byId = id => ALL.find(p => p.id === id);
+const nameOf = id => `${ONE[id[0]]} ${id.slice(1)}`;
+const sig = p => p.words.map(w => w[4]).join('');
+function progress(p) {
+  const s = store.get('p:' + p.id, null);
+  return s && s.sig === sig(p) ? s : { sig: sig(p), v: {}, shown: [], done: false };
+}
+
+/* ---------- Κατάσταση παιχνιδιού ---------- */
+let P = null, S = null, words = [], cells = {}, cur = null, w = null, few = null, wrong = new Set();
+const key = (r, c) => r + ',' + c;
+const val = k => S.v[k] || '';
+const filled = x => x.keys.every(val);
+const right = x => x.keys.every((k, i) => val(k) === x.a[i]);
+const locked = k => S.done || S.shown.includes(k) || (cfg.auto && cells[k].words.some(right));
+const save = () => store.set('p:' + P.id, S);
+
+function openPuzzle(id) {
+  P = byId(id);
+  if (!P) { location.hash = ''; return; }
+  S = progress(P); cells = {}; wrong = new Set(); few = null; w = null; cur = null;
+  words = P.words.map(([n, r, c, d, a, clue]) => ({ n, d, a, clue, keys: [...a].map((_, i) => key(r + i * d, c + i * (1 - d))) }))
+    .sort((a, b) => a.d - b.d || a.n - b.n);
+  for (const x of words) x.keys.forEach((k, i) => {
+    const o = cells[k] ||= { a: x.a[i], words: [], n: 0 };
+    o.words[x.d] = x; if (!i) o.n = x.n;
+  });
+  for (const k in cells) cells[k].words = cells[k].words.filter(Boolean);
+  cfg.last = id; cfg.level = id[0]; saveCfg();
+  $('home').hidden = true; $('game').hidden = false;
+  $('gameTitle').textContent = nameOf(id);
+  document.title = nameOf(id) + ' – Σταυρόλεξα';
+  buildGrid(); buildKeys();
+  pick(words.find(x => !right(x)) || words[0]);
+  if (!store.get('seen', false)) { store.set('seen', true); showHow(); }
+}
+
+function buildGrid() {
+  const g = $('grid'); g.textContent = '';
+  g.style.gridTemplateColumns = `repeat(${P.cols},auto)`;
+  for (let r = 0; r < P.rows; r++) for (let c = 0; c < P.cols; c++) {
+    const o = cells[key(r, c)];
+    if (!o) { g.append(document.createElement('span')); continue; }
+    const b = document.createElement('button');
+    b.className = 'cell'; b.dataset.k = key(r, c); b.tabIndex = -1;
+    b.innerHTML = (o.n ? `<i>${o.n}</i>` : '') + '<span></span>';
+    o.el = b; g.append(b);
+  }
+  fit();
+}
+
+function fit() {
+  if (!P || $('game').hidden) return;
+  const b = $('board'), W = b.clientWidth - 16, H = b.clientHeight - 16;
+  const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mincell'));
+  const cw = W / P.cols - 2, ch = H / P.rows - 2;
+  // Στο κανονικό μέγεθος χωράει πάντα στο πλάτος· στα μεγαλύτερα μπορεί να κυλά και στις δύο κατευθύνσεις.
+  const low = cfg.size === 1 ? Math.min(min, cw) : min;
+  $('grid').style.setProperty('--c', Math.floor(Math.max(low, Math.min(cw, ch, 76))) + 'px');
+  reveal();
+}
+// Κρατά ορατή όλη τη λέξη αν χωράει, αλλιώς το τρέχον τετράγωνο.
+function reveal() {
+  if (!w) return;
+  const b = $('board'), B = b.getBoundingClientRect();
+  const a = cells[w.keys[0]].el.getBoundingClientRect(), z = cells[w.keys.at(-1)].el.getBoundingClientRect(), c = cells[cur].el.getBoundingClientRect();
+  const shift = (lo, hi, cl, ch, L, H) => {
+    if (hi - lo > H - L - 12) { lo = cl; hi = ch; }
+    return lo < L + 6 ? lo - L - 6 : hi > H - 6 ? hi - H + 6 : 0;
+  };
+  b.scrollBy({ left: shift(a.left, z.right, c.left, c.right, B.left, B.right), top: shift(a.top, z.bottom, c.top, c.bottom, B.top, B.bottom) });
+}
+
+function buildKeys() {
+  const box = $('keys'); box.textContent = '';
+  for (const row of cfg.keys === 'alpha' ? ALPHA : PHONE) {
+    const d = document.createElement('div'); d.className = 'krow';
+    for (const ch of row) {
+      const b = document.createElement('button');
+      b.textContent = ch; b.dataset.key = ch; b.disabled = !!few && few.w === w && !few.set.has(ch);
+      d.append(b);
+    }
+    box.append(d);
+  }
+}
+
+/* ---------- Εμφάνιση ---------- */
+function draw() {
+  for (const k in cells) {
+    const o = cells[k], e = o.el, v = val(k), ok = v && (S.done || (cfg.auto && o.words.some(right)));
+    e.lastChild.textContent = v;
+    e.classList.toggle('word', w.keys.includes(k));
+    e.classList.toggle('cur', k === cur);
+    e.classList.toggle('shown', S.shown.includes(k));
+    e.classList.toggle('right', !!ok && !S.shown.includes(k));
+    e.classList.toggle('wrong', wrong.has(k));
+    e.setAttribute('aria-label', `${o.words.map(x => x.n + ' ' + DIR[x.d]).join(', ')}: ${v || 'κενό'}${wrong.has(k) ? ', λάθος' : ''}`);
+  }
+  const ok = right(w) && (cfg.auto || S.done);
+  $('clueMeta').textContent = `${w.n} ${DIR[w.d]} · ${ok ? 'Σωστό ✓' : w.a.length + ' γράμματα'}`;
+  $('clueText').textContent = w.clue;
+  $('clue').classList.toggle('ok', ok);
+  clueList($('side'));
+}
+function clueList(box) {
+  const top = box.scrollTop;
+  box.innerHTML = '<div class="clues">' + [0, 1].map(d => `<h3>${DIR[d]}</h3>` + words.map((x, i) => {
+    if (x.d !== d) return '';
+    const f = cfg.auto || S.done ? right(x) : filled(x);
+    return `<button data-w="${i}" class="${x === w ? 'sel ' : ''}${f ? 'fin' : ''}"><b>${x.n}</b><span>${x.clue}</span>${f ? '<svg role="img" aria-label="Συμπληρωμένη"><use href="#i-check"/></svg>' : `<small>${x.a.length} γρ.</small>`}</button>`;
+  }).join('')).join('') + '</div>';
+  box.scrollTop = top;
+}
+let toastT;
+function toast(t, ms = 2400) {
+  const e = $('toast'), open = $('dlg').open;
+  (open ? $('dlg') : document.body).append(e);
+  e.textContent = t; e.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms);
+}
+
+/* ---------- Κίνηση ---------- */
+function pick(x, k) {
+  const changed = x !== w;
+  w = x; cur = k || x.keys.find(q => !val(q)) || x.keys[0];
+  if (changed) buildKeys();
+  draw(); reveal();
+}
+function step(by) {
+  const i = words.indexOf(w), n = words.length;
+  for (let j = 1; j <= n; j++) {
+    const x = words[(i + by * j + n * j) % n];
+    if (S.done || !(cfg.auto ? right(x) : filled(x)) || j === n) return pick(x);
+  }
+}
+function tap(k) {
+  const o = cells[k], other = o.words.find(x => x !== w);
+  if (k === cur && other) return pick(other, k);
+  pick(o.words.includes(w) ? w : o.words[0], k);
+}
+function flip() { const o = cells[cur].words.find(x => x !== w); if (o) pick(o, cur); }
+
+function type(ch) {
+  if (S.done) return;
+  if (!locked(cur)) {
+    S.v[cur] = ch; wrong.delete(cur);
+    after(cells[cur].words);
+    if (S.done) return;
+  }
+  const i = w.keys.indexOf(cur), rest = w.keys.slice(i + 1);
+  cur = rest.find(k => !val(k)) || w.keys.find(k => !val(k)) || rest.find(k => !locked(k)) || cur;
+  draw(); reveal();
+}
+function erase() {
+  if (S.done) return;
+  const i = w.keys.indexOf(cur);
+  if (!val(cur) || locked(cur)) {
+    const k = w.keys.slice(0, i).reverse().find(q => !locked(q));
+    if (!k) { if (locked(cur)) toast('Αυτό το γράμμα είναι σωστό'); return; }
+    cur = k;
+  }
+  delete S.v[cur]; wrong.delete(cur); save(); draw(); reveal();
+}
+// Μετά από κάθε γράμμα: σωστή λέξη; τέλος;
+function after(touched) {
+  save();
+  if (words.every(right)) return win();
+  if (Object.keys(cells).every(val)) return toast('Κάπου υπάρχει λάθος. Πάτα Βοήθεια και «Έλεγξε τα λάθη».', 4500);
+  if (!cfg.auto) return;
+  const good = touched.filter(right);
+  for (const x of good) for (const k of x.keys) {
+    const e = cells[k].el; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
+  }
+  if (good.length) toast('Σωστά!', 1100);
+  else if (touched.includes(w) && filled(w)) toast('Κάποιο γράμμα δεν ταιριάζει');
+}
+function win() {
+  S.done = true; wrong.clear(); save(); draw();
+  setTimeout(() => {
+    const list = PUZZLES[P.id[0]], next = list.slice(list.indexOf(P) + 1).concat(list).find(p => p !== P && !progress(p).done);
+    dialog('Το έλυσες!', `<div class="win"><div class="stamp" aria-hidden="true">${[...'ΜΠΡΑΒΟ'].map(c => `<span>${c}</span>`).join('')}</div>
+      <strong>Μπράβο!</strong><p>Βρήκες και τις ${words.length} λέξεις.</p><br>
+      ${next ? `<button class="primary big" data-go="${next.id}">Επόμενο: ${nameOf(next.id)}</button>` : ''}
+      <button class="plain" data-act="home">Όλα τα σταυρόλεξα</button></div>`);
+  }, 700);
+}
+
+/* ---------- Βοήθεια ---------- */
+const HELP = {
+  letter() {
+    const k = !locked(cur) && val(cur) !== cells[cur].a ? cur : w.keys.find((q, i) => val(q) !== w.a[i]);
+    if (!k) return toast('Αυτή η λέξη είναι ήδη σωστή');
+    show([k]);
+  },
+  word() { show(w.keys.filter((k, i) => val(k) !== w.a[i])); },
+  few() {
+    const set = new Set(w.a), pool = [...'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ'].filter(c => !set.has(c));
+    for (let i = 0; i < 3; i++) set.add(pool.splice(Math.random() * pool.length | 0, 1)[0]);
+    few = { w, set }; buildKeys(); toast('Έμειναν μόνο λίγα γράμματα');
+  },
+  check() {
+    wrong = new Set(Object.keys(cells).filter(k => val(k) && val(k) !== cells[k].a));
+    draw();
+    toast(wrong.size ? (wrong.size === 1 ? 'Ένα γράμμα είναι λάθος. Το βλέπεις με κόκκινο.' : `${wrong.size} γράμματα είναι λάθος. Τα βλέπεις με κόκκινο.`) : 'Ως εδώ όλα σωστά!', 3500);
+  },
+  async ask() {
+    const pat = w.keys.map(k => val(k) || '_').join(' ');
+    const text = `Βοήθησέ με στο σταυρόλεξο!\n«${w.clue}»\n${w.a.length} γράμματα: ${pat}`;
+    if (navigator.share) { try { await navigator.share({ text }); } catch { /* ακυρώθηκε */ } return; }
+    try { await navigator.clipboard.writeText(text); toast('Η ερώτηση αντιγράφηκε. Επικόλλησέ την σε ένα μήνυμα.', 3500); }
+    catch { dialog('Στείλε αυτό το μήνυμα', `<p style="white-space:pre-line">${text}</p>`); }
+  },
+  say() {
+    if (!window.speechSynthesis) return toast('Η συσκευή δεν μπορεί να διαβάσει δυνατά');
+    const voices = speechSynthesis.getVoices(), v = voices.find(x => /^el/i.test(x.lang));
+    if (voices.length && !v) return toast('Η συσκευή δεν έχει ελληνική φωνή');
+    const u = new SpeechSynthesisUtterance(w.clue); u.lang = 'el-GR'; u.rate = .85; if (v) u.voice = v;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+};
+function show(ks) {
+  const touched = new Set();
+  for (const k of ks) { S.v[k] = cells[k].a; if (!S.shown.includes(k)) S.shown.push(k); wrong.delete(k); cells[k].words.forEach(x => touched.add(x)); }
+  after([...touched]);
+  if (!S.done) { cur = w.keys.find(k => !val(k)) || cur; draw(); reveal(); }
+}
+
+/* ---------- Παράθυρα ---------- */
+function dialog(title, html) {
+  $('dlgTitle').textContent = title; $('dlgBody').innerHTML = html;
+  if (!$('dlg').open) $('dlg').showModal();
+  $('dlg').scrollTop = 0;
+}
+const closeDlg = () => { if ($('dlg').open) $('dlg').close(); };
+const opt = (h, t, s) => `<button class="opt" data-help="${h}">${t}<small>${s}</small></button>`;
+function showHelp() {
+  if (S.done) return toast('Το σταυρόλεξο είναι λυμένο');
+  dialog('Βοήθεια', `<p>${w.n} ${DIR[w.d]}: <b>${w.clue}</b></p>` +
+    opt('letter', 'Δείξε μου ένα γράμμα', 'Γράφει το επόμενο γράμμα της λέξης') +
+    opt('few', 'Λιγότερα γράμματα', 'Κρύβει όσα δεν χρειάζονται για τη λέξη') +
+    opt('check', 'Έλεγξε τα λάθη', 'Δείχνει με κόκκινο τα λάθος γράμματα') +
+    opt('word', 'Δείξε όλη τη λέξη', 'Τη συμπληρώνει για σένα') +
+    opt('say', 'Διάβασέ μου την ερώτηση', 'Την ακούς δυνατά') +
+    opt('ask', 'Ρώτησε έναν δικό σου', 'Στέλνει την ερώτηση με μήνυμα') +
+    '<button class="plain" data-act="how" style="width:100%">Πώς παίζεται</button>');
+}
+function showList() { dialog('Όλες οι ερωτήσεις', ''); clueList($('dlgBody')); $('dlgBody').querySelector('.sel')?.scrollIntoView({ block: 'center' }); }
+function showHow() {
+  dialog('Πώς παίζεται', `<ol>
+    <li><b>Πάτα ένα τετράγωνο.</b> Η ερώτηση φαίνεται επάνω και η λέξη γίνεται γαλάζια.</li>
+    <li><b>Γράψε με τα μεγάλα γράμματα</b> που είναι κάτω. Τόνοι δεν χρειάζονται.</li>
+    <li><b>Πάτα τα βέλη</b> δίπλα στην ερώτηση για να πας στην επόμενη.</li>
+    <li><b>Πάτα ξανά το ίδιο τετράγωνο</b> για να αλλάξεις από οριζόντια σε κάθετα.</li>
+    <li><b>Κόλλησες;</b> Πάτα Βοήθεια.</li></ol>
+    <p>Ό,τι γράφεις αποθηκεύεται μόνο του. Μπορείς να σταματήσεις όποτε θέλεις.</p>
+    <button class="primary" data-act="close">Κατάλαβα</button>`);
+}
+const group = (name, title, list) => `<div class="set"><p>${title}</p><div class="levels" role="group" aria-label="${title}">` +
+  list.map(([v, t]) => `<button data-set="${name}" data-v='${JSON.stringify(v)}' aria-pressed="${cfg[name] === v}">${t}</button>`).join('') + '</div></div>';
+function showSettings() {
+  dialog('Ρυθμίσεις',
+    group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
+    group('keys', 'Σειρά στα γράμματα', [['alpha', 'Αλφαβητικά'], ['phone', 'Όπως στο κινητό']]) +
+    group('auto', 'Να φαίνεται αμέσως αν μια λέξη είναι σωστή', [[true, 'Ναι'], [false, 'Όχι']]) +
+    group('dark', 'Χρώμα οθόνης', [[false, 'Φωτεινό'], [true, 'Σκούρο']]) +
+    ($('game').hidden ? '' : '<button class="plain" data-act="restart" style="width:100%">Ξεκίνα αυτό το σταυρόλεξο από την αρχή</button>'));
+}
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+async function showInstall() {
+  if (installEvt) { const e = installEvt; installEvt = null; e.prompt(); return; }
+  dialog('Βάλ\' το στην οθόνη', `<p><b>iPhone ή iPad (Safari)</b></p><ol><li>Πάτα το κουμπί κοινοποίησης: το τετράγωνο με το βέλος προς τα πάνω.</li><li>Διάλεξε «Προσθήκη στην οθόνη Αφετηρίας».</li><li>Πάτα «Προσθήκη».</li></ol>
+    <p><b>Android (Chrome)</b></p><ol><li>Πάτα τις τρεις τελείες επάνω δεξιά.</li><li>Διάλεξε «Προσθήκη στην αρχική οθόνη» ή «Εγκατάσταση».</li></ol>
+    <p>Μετά ανοίγει με ένα πάτημα, ακόμα και χωρίς ίντερνετ.</p>`);
+}
+
+/* ---------- Αρχική ---------- */
+function drawHome() {
+  P = null; w = null;
+  $('game').hidden = true; $('home').hidden = false; document.title = 'Σταυρόλεξα';
+  const last = cfg.last && byId(cfg.last), lp = last && progress(last);
+  const target = last && !lp.done ? last : PUZZLES[cfg.level].find(p => !progress(p).done);
+  $('resume').hidden = !target;
+  if (target) {
+    $('resume').dataset.go = target.id;
+    $('resume').innerHTML = `${target === last ? 'Συνέχισε' : last ? 'Παίξε το επόμενο' : 'Ξεκίνα να παίζεις'}<small>${nameOf(target.id)}</small>`;
+  }
+  $('levels').innerHTML = Object.keys(LEVELS).map(l => `<button data-level="${l}" aria-pressed="${l === cfg.level}">${LEVELS[l]}</button>`).join('');
+  const list = PUZZLES[cfg.level], st = list.map(progress);
+  $('listTitle').textContent = `Διάλεξε σταυρόλεξο (λυμένα ${st.filter(s => s.done).length} από ${list.length})`;
+  $('tiles').innerHTML = list.map((p, i) => {
+    const part = !st[i].done && Object.keys(st[i].v).length;
+    return `<button class="tile ${st[i].done ? 'done' : part ? 'part' : ''}" data-go="${p.id}" aria-label="${nameOf(p.id)}${st[i].done ? ', λυμένο' : part ? ', μισό' : ''}">${i + 1}${st[i].done ? '<small><svg><use href="#i-check"/></svg></small>' : part ? '<small>μισό</small>' : ''}</button>`;
+  }).join('');
+}
+function route() {
+  closeDlg();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const id = location.hash.slice(1);
+  if (byId(id)) openPuzzle(id); else { drawHome(); scrollTo(0, 0); }
+}
+const goHome = () => { closeDlg(); if (location.hash) { history.replaceState(null, '', location.pathname + location.search); } route(); };
+
+/* ---------- Χειρισμός ---------- */
+const ACT = {
+  settings: showSettings, how: showHow, install: showInstall, help: showHelp, list: showList, close: closeDlg, home: goHome,
+  prev: () => step(-1), next: () => step(1), flip, del: erase,
+  restart() {
+    dialog('Από την αρχή;', `<p>Θα σβηστούν όλα τα γράμματα που έγραψες στο ${nameOf(P.id)}.</p><button class="opt" data-act="wipe">Ναι, σβήσ' τα</button><button class="opt" data-act="close">Όχι, άσ' τα όπως είναι</button>`);
+  },
+  wipe() { S = { sig: sig(P), v: {}, shown: [], done: false }; wrong.clear(); few = null; save(); closeDlg(); w = null; pick(words[0]); }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) { if (e.target === $('dlg')) closeDlg(); return; }
+  const d = b.dataset;
+  if (d.act) ACT[d.act]();
+  else if (d.key) type(d.key);
+  else if (d.k) tap(d.k);
+  else if (d.w) { closeDlg(); pick(words[d.w]); }
+  else if (d.help) { closeDlg(); HELP[d.help](); }
+  else if (d.go) { if (location.hash.slice(1) === d.go) route(); else if (P) { history.replaceState(null, '', '#' + d.go); route(); } else location.hash = d.go; }
+  else if (d.level) { cfg.level = d.level; saveCfg(); drawHome(); }
+  else if (d.set) {
+    cfg[d.set] = JSON.parse(d.v); saveCfg(); applyCfg();
+    for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b);
+    if (P) { buildKeys(); draw(); fit(); }
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!P || $('dlg').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  const move = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  if (move) {
+    e.preventDefault();
+    let [r, c] = cur.split(',').map(Number);
+    do { r += move[0]; c += move[1]; } while (r >= 0 && c >= 0 && r < P.rows && c < P.cols && !cells[key(r, c)]);
+    const k = key(r, c);
+    if (cells[k]) pick(cells[k].words.includes(w) ? w : cells[k].words.find(x => x.d === (move[0] ? 1 : 0)) || cells[k].words[0], k);
+    return;
+  }
+  if (e.key === 'Backspace') { e.preventDefault(); return erase(); }
+  if (e.key === 'Enter' && document.activeElement?.closest('.clue,.actions,.krow,.top,#side')) return;
+  if (e.key === 'Enter') { e.preventDefault(); return step(e.shiftKey ? -1 : 1); }
+  if (e.key.length !== 1) return;
+  let ch = e.key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  ch = LATIN[ch] || ch;
+  if (/^[Α-Ω]$/.test(ch)) { e.preventDefault(); type(ch); }
+});
+// Μετά από παράθυρο ή κουμπί, το πληκτρολόγιο επιστρέφει στο τετράγωνο (αλλιώς το Enter ξανανοίγει τη Βοήθεια).
+$('dlg').addEventListener('close', () => { if (P && cur) cells[cur].el.focus({ preventScroll: true }); });
+addEventListener('hashchange', route);
+new ResizeObserver(fit).observe($('board'));
+document.fonts?.ready.then(fit);
+
+applyCfg();
+route();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
