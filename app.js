@@ -15,7 +15,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
 };
-const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
+const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
 const saveCfg = () => store.set('cfg', cfg);
 const applyCfg = () => {
   document.documentElement.dataset.size = cfg.size;
@@ -211,6 +211,43 @@ function toast(t, ms = 2400) {
   clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms);
 }
 
+/* ---------- Ήχοι ---------- */
+// Φτιάχνονται από τον κώδικα, χωρίς αρχεία: πούλι από τάβλι για τα γράμματα, νύξη χορδής για τις λέξεις.
+function pluck(ac, out, hz, at, len, vol) {   // Karplus–Strong
+  const sr = ac.sampleRate, n = Math.floor(sr * len), N = Math.round(sr / hz), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = i < N ? Math.random() * 2 - 1 : .497 * (d[i - N] + (d[i - N - 1] || 0));
+  for (let i = 0, e = Math.floor(sr * .05); i < e; i++) d[n - 1 - i] *= i / e;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 3200; g.gain.value = vol;
+  s.connect(f).connect(g).connect(out); s.start(at);
+}
+function knock(ac, out, hz, at, vol) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(hz, at); o.frequency.exponentialRampToValueAtTime(hz * .55, at + .05);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .002); g.gain.exponentialRampToValueAtTime(.0001, at + .07);
+  o.connect(g).connect(out); o.start(at); o.stop(at + .08);
+}
+const SOUND = {
+  tap: (a, o, t) => knock(a, o, 720, t, .22),
+  del: (a, o, t) => knock(a, o, 380, t, .22),
+  bad: (a, o, t) => { knock(a, o, 260, t, .3); knock(a, o, 210, t + .13, .3); },
+  good: (a, o, t) => [[440, .05], [587.3, .17]].forEach(([h, d]) => { pluck(a, o, h, t + d, .9, .3); pluck(a, o, h * 2.003, t + d, .7, .12); }),
+  win: (a, o, t) => [[293.7, 0], [311.1, .15], [370, .3], [392, .45], [440, .6], [392, .8], [370, .95], [440, 1.1], [587.3, 1.35]].forEach(([h, d], i) => {
+    pluck(a, o, h, t + .1 + d, i === 8 ? 1.8 : .8, .3); pluck(a, o, h * 2.003, t + .1 + d, i === 8 ? 1.4 : .6, .12); })
+};
+let AC = null;
+function play(name) {
+  if (!cfg.sound) return;
+  try {
+    if (!AC) {
+      if (navigator.audioSession) navigator.audioSession.type = 'ambient';   // iPhone: σέβεται τη σίγαση και δεν κόβει τη μουσική
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    const go = () => SOUND[name](AC, AC.destination, AC.currentTime + .01);
+    if (AC.state === 'running') go(); else AC.resume().then(go, () => {});
+  } catch { /* χωρίς ήχο */ }
+}
+
 /* ---------- Κίνηση ---------- */
 function pick(x, k) {
   const changed = x !== w;
@@ -247,7 +284,7 @@ function flip() { const o = cells[cur].words.find(x => x !== w); if (o) pick(o, 
 function type(ch) {
   if (S.done) return;
   if (!locked(cur)) {
-    S.v[cur] = ch; wrong.delete(cur);
+    S.v[cur] = ch; wrong.delete(cur); play('tap');
     after(cells[cur].words);
     if (S.done) return;
   }
@@ -258,7 +295,7 @@ function type(ch) {
 // Πάτημα σε γραμμένο γράμμα: σβήνει και ο δείκτης μένει εκεί για το σωστό.
 function remove(k) {
   if (val(k) && locked(k)) { if (!S.done) toast('Αυτό το γράμμα είναι σωστό', 1500); return; }
-  if (val(k)) { delete S.v[k]; wrong.delete(k); save(); removedK = k; removedAt = Date.now(); }
+  if (val(k)) { delete S.v[k]; wrong.delete(k); save(); play('del'); removedK = k; removedAt = Date.now(); }
   pick(w, k);
 }
 function erase() {
@@ -269,24 +306,25 @@ function erase() {
     if (!k) { if (locked(cur)) toast('Αυτό το γράμμα είναι σωστό'); return; }
     cur = k;
   }
+  if (val(cur)) play('del');
   delete S.v[cur]; wrong.delete(cur); save(); draw(); reveal();
 }
 // Μετά από κάθε γράμμα: σωστή λέξη; τέλος;
 function after(touched) {
   save();
   if (words.every(right)) return win();
-  if (Object.keys(cells).every(val)) return toast('Κάπου υπάρχει λάθος. Πάτα «Βοήθεια» και μετά «Έλεγξε τα λάθη».', 4500);
+  if (Object.keys(cells).every(val)) { play('bad'); return toast('Κάπου υπάρχει λάθος. Πάτα «Βοήθεια» και μετά «Έλεγξε τα λάθη».', 4500); }
   if (!cfg.auto) return;
   const good = touched.filter(right);
   for (const x of good) for (const k of x.keys) {
     const e = cells[k].el; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
   }
-  if (good.length) navigator.vibrate?.(30);
+  if (good.length) { navigator.vibrate?.(30); play('good'); }
   if (good.some(x => x !== w)) toast(good.includes(w) ? 'Σωστά! Βρήκες δύο λέξεις μαζί.' : 'Βρήκες και μια δεύτερη λέξη!', 1800);
-  else if (!good.length && touched.includes(w) && filled(w)) toast('Κάτι δεν ταιριάζει. Πάτα ένα γράμμα για να σβηστεί.', 3500);
+  else if (!good.length && touched.includes(w) && filled(w)) { play('bad'); toast('Κάτι δεν ταιριάζει. Πάτα ένα γράμμα για να σβηστεί.', 3500); }
 }
 function win() {
-  S.done = true; wrong.clear(); save(); draw();
+  S.done = true; wrong.clear(); save(); draw(); play('win');
   const solved = P;
   setTimeout(() => {
     if (P !== solved || !S.done) return;   // έφυγε ήδη από το σταυρόλεξο
@@ -306,7 +344,7 @@ const HELP = {
     if (!k) return toast('Αυτή η λέξη είναι ήδη σωστή');
     show([k]);
   },
-  clear() { w.keys.forEach(k => { if (!locked(k)) { delete S.v[k]; wrong.delete(k); } }); save(); pick(w); },
+  clear() { w.keys.forEach(k => { if (!locked(k)) { delete S.v[k]; wrong.delete(k); } }); save(); play('del'); pick(w); },
   word() { show(w.keys.filter((k, i) => val(k) !== w.a[i])); },
   few() { few.add(w); buildKeys(); toast('Έμειναν λιγότερα γράμματα'); },
   check() {
@@ -378,6 +416,7 @@ const group = (name, title, list) => `<div class="set"><p>${title}</p><div class
 function showSettings() {
   dialog('Ρυθμίσεις',
     group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
+    group('sound', 'Ήχοι', [[true, 'Ναι'], [false, 'Όχι']]) +
     group('letters', 'Ποια γράμματα να φαίνονται', [['smart', 'Λίγα, για κάθε λέξη'], ['alpha', 'Όλα, αλφαβητικά'], ['phone', 'Όλα, όπως στο κινητό']]) +
     group('auto', 'Να φαίνεται αμέσως αν μια λέξη είναι σωστή', [[true, 'Ναι'], [false, 'Όχι']]) +
     '<div class="set"><p>Φόντο</p><div class="scenes" role="group" aria-label="Φόντο">' + Object.entries(SCENES).map(([v, t]) =>
@@ -466,6 +505,7 @@ document.addEventListener('click', e => {
   else if (d.level) { cfg.level = d.level; saveCfg(); drawHome(); }
   else if (d.set) {
     cfg[d.set] = JSON.parse(d.v); saveCfg(); applyCfg();
+    if (d.set === 'sound') play('good');
     for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b);
     if (P) { buildKeys(); draw(); fit(); }
   }

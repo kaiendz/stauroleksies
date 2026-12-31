@@ -6,6 +6,11 @@ let U,patch=(f,b)=>b;
 const server=http.createServer((q,r)=>{let f=decodeURIComponent(q.url.split('?')[0]);if(f==='/')f='/index.html';try{const b=fs.readFileSync(path.join(ROOT,path.normalize(f)));r.writeHead(200,{'content-type':MIME[path.extname(f)]||'text/plain'});r.end(patch(f,b,q))}catch{r.writeHead(404);r.end()}});
 let bad=0;const ok=(c,m)=>{if(!c||/^FAIL/.test(m))bad++;console.log(c?'ok  ':'FAIL',m)};
 const T={
+ async 'sounds: right one each time, clean level, silent when off'(p){await p.evaluate(()=>{location.hash='E1'});await p.waitForTimeout(200);const r=await p.evaluate(async()=>{
+   const log=[],real=play;play=n=>{log.push(n);real(n)};const a=w;[...a.a].forEach((c,i)=>type(i?c:c));const k=words.find(x=>!right(x)&&x!==a);pick(k);type('Ψ');remove(k.keys.find(q=>val(q)==='Ψ'));for(const q in cells)S.v[q]=cells[q].a;after([k]);play=real;
+   const peak={};for(const n in SOUND){const o=new OfflineAudioContext(1,48000*3.5,48000);SOUND[n](o,o.destination,0);const d=(await o.startRendering()).getChannelData(0);peak[n]=d.reduce((m,v)=>Math.max(m,Math.abs(v)),0)}
+   const had=AC?.state;AC=null;cfg.sound=false;play('tap');return{log:log.join(),peak,had,off:AC===null}});
+  const good=/^(tap,)+good,tap,del,win$/.test(r.log)&&Object.values(r.peak).every(v=>v>.05&&v<.95)&&!!r.had&&r.off;if(!good)console.log(JSON.stringify(r));return good},
  async 'solved puzzle can be replayed on a phone'(p){await p.evaluate(()=>{const q=byId('E1'),v={};q.words.forEach(([n,r,c,d,a])=>[...a].forEach((h,i)=>v[key(r+i*d,c+i*(1-d))]=h));store.set('p:E1',{sig:sig(q),v,shown:[],done:true});location.hash='E1'});await p.waitForTimeout(200);
   return p.evaluate(()=>[...document.querySelectorAll('#game button')].some(b=>/restart/.test(b.dataset.act)&&b.checkVisibility({visibilityProperty:true})))},
  async 'leaving right after the win: no error, no popup at home'(p){let err=0;p.on('pageerror',()=>err++);await p.evaluate(()=>{location.hash='E1'});await p.waitForTimeout(200);await p.evaluate(()=>{for(const k in cells)S.v[k]=cells[k].a;win();goHome()});await p.waitForTimeout(1100);return !err&&await p.evaluate(()=>!dlg.open)},
