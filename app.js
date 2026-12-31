@@ -8,6 +8,8 @@ const PHONE = ['ΕΡΤΥΘΙΟΠ', 'ΑΣΔΦΓΗΞΚΛ', 'ΖΧΨΩΒΝΜ'];
 // Για όσους έχουν κανονικό πληκτρολόγιο γυρισμένο στα αγγλικά.
 const LATIN = { A: 'Α', B: 'Β', G: 'Γ', D: 'Δ', E: 'Ε', Z: 'Ζ', H: 'Η', U: 'Θ', I: 'Ι', K: 'Κ', L: 'Λ', M: 'Μ', N: 'Ν', J: 'Ξ', O: 'Ο', P: 'Π', R: 'Ρ', S: 'Σ', W: 'Σ', T: 'Τ', Y: 'Υ', F: 'Φ', X: 'Χ', C: 'Ψ', V: 'Ω' };
 
+const key = (r, c) => r + ',' + c;
+
 /* ---------- Αποθήκευση ---------- */
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
@@ -26,14 +28,26 @@ const ALL = Object.values(PUZZLES).flat();
 const byId = id => ALL.find(p => p.id === id);
 const nameOf = id => `${ONE[id[0]]} ${id.slice(1)}`;
 const sig = p => p.words.map(w => w[4]).join('');
+// Το «ΟΔΗ» ήταν ορθογραφικό λάθος και άλλαξε σε δύο σταυρόλεξα· όσοι τα έπαιζαν κρατούν την πρόοδό τους.
+const FIXED = { H1: 'ΟΠΗ', H5: 'ΩΔΗ' };
+function migrate(p, s) {
+  const a = FIXED[p.id];
+  if (!a || !s || s.sig !== p.words.map(w => w[4] === a ? 'ΟΔΗ' : w[4]).join('')) return;
+  const [, r, c, d] = p.words.find(w => w[4] === a);
+  [...a].forEach((ch, i) => {
+    const k = key(r + i * d, c + i * (1 - d));
+    if (s.done || s.shown.includes(k)) s.v[k] = ch; else if (ch !== 'ΟΔΗ'[i] && s.v[k] === 'ΟΔΗ'[i]) delete s.v[k];
+  });
+  s.sig = sig(p); store.set('p:' + p.id, s);
+}
 function progress(p) {
   const s = store.get('p:' + p.id, null);
+  migrate(p, s);
   return s && s.sig === sig(p) ? s : { sig: sig(p), v: {}, shown: [], done: false };
 }
 
 /* ---------- Κατάσταση παιχνιδιού ---------- */
 let P = null, S = null, words = [], cells = {}, cur = null, w = null, few = new Set(), wrong = new Set();
-const key = (r, c) => r + ',' + c;
 const val = k => S.v[k] || '';
 const filled = x => x.keys.every(val);
 const right = x => x.keys.every((k, i) => val(k) === x.a[i]);
@@ -165,7 +179,7 @@ function clueList(box) {
   box.innerHTML = '<div class="clues">' + [0, 1].map(d => `<h3>${DIR[d]}</h3>` + words.map((x, i) => {
     if (x.d !== d) return '';
     const f = cfg.auto || S.done ? right(x) : filled(x);
-    return `<button data-w="${i}" class="${x === w ? 'sel ' : ''}${f ? 'fin' : ''}"><b>${x.n}</b><span>${x.clue}</span>${f ? '<svg role="img" aria-label="Συμπληρωμένη"><use href="#i-check"/></svg>' : `<small>${x.a.length} γρ.</small>`}</button>`;
+    return `<button data-w="${i}" class="${x === w ? 'sel ' : ''}${f ? 'fin' : ''}"><b>${x.n}</b><span>${x.clue}</span>${f ? '<svg role="img" aria-label="Συμπληρωμένη"><use href="#i-check"/></svg>' : `<small>${x.a.length} γράμματα</small>`}</button>`;
   }).join('')).join('') + '</div>';
   box.scrollTop = top;
 }
@@ -175,7 +189,7 @@ function coach(ok) {
   if (lesson === 0 && ok) lesson = 1;
   else if (lesson === 1 && !ok) lesson = 2;
   $('coach').hidden = lesson > 2 || S.done;
-  $('coachText').textContent = ['Διάβασε την ερώτηση και πάτα τα γράμματα της απάντησης.', 'Τη βρήκες! Πάτα «Επόμενη λέξη».', 'Κόλλησες; Πάτα Βοήθεια ή διάλεξε άλλη λέξη.'][lesson] || '';
+  $('coachText').textContent = ['Διάβασε την ερώτηση και πάτα τα γράμματα της απάντησης.', 'Τη βρήκες! Πάτα «Επόμενη λέξη».', 'Κόλλησες; Πάτα «Βοήθεια» ή διάλεξε άλλη λέξη.'][lesson] || '';
 }
 function endCoach() { lesson = 3; store.set('seen', true); coach(false); }
 // Αν περάσει ώρα χωρίς κίνηση, το κουμπί της βοήθειας ξεχωρίζει διακριτικά. Δεν διακόπτει.
@@ -245,7 +259,7 @@ function erase() {
 function after(touched) {
   save();
   if (words.every(right)) return win();
-  if (Object.keys(cells).every(val)) return toast('Κάπου υπάρχει λάθος. Πάτα Βοήθεια και μετά «Έλεγξε τα λάθη».', 4500);
+  if (Object.keys(cells).every(val)) return toast('Κάπου υπάρχει λάθος. Πάτα «Βοήθεια» και μετά «Έλεγξε τα λάθη».', 4500);
   if (!cfg.auto) return;
   const good = touched.filter(right);
   for (const x of good) for (const k of x.keys) {
@@ -320,20 +334,20 @@ function showHelp() {
     '<details><summary>Περισσότερα</summary>' +
     opt('check', 'Έλεγξε τα λάθη', 'Δείχνει με κόκκινο τα λάθος γράμματα') +
     opt('say', 'Διάβασέ μου την ερώτηση', 'Την ακούς δυνατά') +
-    opt('ask', 'Ρώτησε έναν δικό σου', 'Στέλνει την ερώτηση με μήνυμα') +
+    opt('ask', 'Ρώτησε έναν δικό σου άνθρωπο', 'Στέλνει την ερώτηση με μήνυμα') +
     '<button class="opt" data-act="how">Πώς παίζεται</button></details>');
   if (few.has(w)) $('dlgBody').querySelector('[data-help=few]').remove();
-  if (Object.keys(cells).every(val)) $('dlgBody').querySelector('details').open = true;
+  if (Object.keys(cells).every(val)) $('dlgBody').querySelector('p').after($('dlgBody').querySelector('[data-help=check]'));
 }
 function showList() { dialog('Όλες οι ερωτήσεις', ''); clueList($('dlgBody')); $('dlgBody').querySelector('.sel')?.scrollIntoView({ block: 'center' }); }
 function showHow() {
   dialog('Πώς παίζεται', `<ol>
     <li><b>Πάτα ένα τετράγωνο.</b> Η ερώτηση φαίνεται επάνω και η λέξη χρωματίζεται.</li>
-    <li><b>Γράψε με τα μεγάλα γράμματα</b> της οθόνης. Αλλάζουν για κάθε λέξη και τόνοι δεν χρειάζονται.</li>
+    <li><b>Γράψε με τα μεγάλα γράμματα</b> της οθόνης. Τόνοι δεν χρειάζονται.</li>
     <li><b>Λάθος γράμμα;</b> Πάτα το στη σειρά με τα μεγάλα τετράγωνα και σβήνεται.</li>
     <li><b>Μόλις βρεις τη λέξη,</b> πάτα «Επόμενη λέξη». Με τα βέλη αλλάζεις ερώτηση όποτε θέλεις.</li>
     <li><b>Πάτα ξανά το ίδιο άδειο τετράγωνο</b> για να αλλάξεις από οριζόντια σε κάθετα.</li>
-    <li><b>Κόλλησες;</b> Πάτα Βοήθεια.</li></ol>
+    <li><b>Κόλλησες;</b> Πάτα «Βοήθεια».</li></ol>
     <p>Ό,τι γράφεις αποθηκεύεται μόνο του. Μπορείς να σταματήσεις όποτε θέλεις.</p>
     <button class="primary" data-act="close">Κατάλαβα</button>`);
 }
@@ -354,7 +368,7 @@ let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 async function showInstall() {
   if (installEvt) { const e = installEvt; installEvt = null; e.prompt(); return; }
-  dialog('Βάλ\' το στην οθόνη', `<p><b>iPhone ή iPad (Safari)</b></p><ol><li>Πάτα το κουμπί κοινοποίησης: το τετράγωνο με το βέλος προς τα πάνω.</li><li>Διάλεξε «Προσθήκη στην οθόνη Αφετηρίας».</li><li>Πάτα «Προσθήκη».</li></ol>
+  dialog('Βάλ\' το στην οθόνη', `<p><b>iPhone ή iPad (Safari)</b></p><ol><li>Πάτα το κουμπί με το τετράγωνο και το βέλος προς τα πάνω.</li><li>Διάλεξε «Προσθήκη στην οθόνη Αφετηρίας».</li><li>Πάτα «Προσθήκη».</li></ol>
     <p><b>Android (Chrome)</b></p><ol><li>Πάτα τις τρεις τελείες επάνω δεξιά.</li><li>Διάλεξε «Προσθήκη στην αρχική οθόνη» ή «Εγκατάσταση».</li></ol>
     <p>Μετά ανοίγει με ένα πάτημα, ακόμα και χωρίς ίντερνετ.</p>`);
 }
