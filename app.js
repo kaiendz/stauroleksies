@@ -13,7 +13,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
 };
-const cfg = Object.assign({ size: 1, keys: 'alpha', auto: true, dark: false, level: 'E', last: null }, store.get('cfg', {}));
+const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, dark: false, level: 'E', last: null }, store.get('cfg', {}));
 const saveCfg = () => store.set('cfg', cfg);
 const applyCfg = () => {
   document.documentElement.dataset.size = cfg.size;
@@ -30,7 +30,7 @@ function progress(p) {
 }
 
 /* ---------- Κατάσταση παιχνιδιού ---------- */
-let P = null, S = null, words = [], cells = {}, cur = null, w = null, few = null, wrong = new Set();
+let P = null, S = null, words = [], cells = {}, cur = null, w = null, few = new Set(), wrong = new Set();
 const key = (r, c) => r + ',' + c;
 const val = k => S.v[k] || '';
 const filled = x => x.keys.every(val);
@@ -41,7 +41,7 @@ const save = () => store.set('p:' + P.id, S);
 function openPuzzle(id) {
   P = byId(id);
   if (!P) { location.hash = ''; return; }
-  S = progress(P); cells = {}; wrong = new Set(); few = null; w = null; cur = null;
+  S = progress(P); cells = {}; wrong = new Set(); few = new Set(); w = null; cur = null;
   words = P.words.map(([n, r, c, d, a, clue]) => ({ n, d, a, clue, keys: [...a].map((_, i) => key(r + i * d, c + i * (1 - d))) }))
     .sort((a, b) => a.d - b.d || a.n - b.n);
   for (const x of words) x.keys.forEach((k, i) => {
@@ -53,7 +53,7 @@ function openPuzzle(id) {
   $('home').hidden = true; $('game').hidden = false;
   $('gameTitle').textContent = nameOf(id);
   document.title = nameOf(id) + ' – Σταυρόλεξα';
-  buildGrid(); buildKeys();
+  buildGrid();
   pick(words.find(x => !right(x)) || words[0]);
   if (!store.get('seen', false)) { store.set('seen', true); showHow(); }
 }
@@ -79,7 +79,7 @@ function fit() {
   const cw = W / P.cols - 2, ch = H / P.rows - 2;
   // Στο κανονικό μέγεθος χωράει πάντα στο πλάτος· στα μεγαλύτερα μπορεί να κυλά και στις δύο κατευθύνσεις.
   const low = cfg.size === 1 ? Math.min(min, cw) : min;
-  $('grid').style.setProperty('--c', Math.floor(Math.max(low, Math.min(cw, ch, 76))) + 'px');
+  $('grid').style.setProperty('--c', Math.floor(Math.max(low, Math.min(cw, ch, 92))) + 'px');
   reveal();
 }
 // Κρατά ορατή όλη τη λέξη αν χωράει, αλλιώς το τρέχον τετράγωνο.
@@ -94,13 +94,25 @@ function reveal() {
   b.scrollBy({ left: shift(a.left, z.right, c.left, c.right, B.left, B.right), top: shift(a.top, z.bottom, c.top, c.bottom, B.top, B.bottom) });
 }
 
+// Τα γράμματα της λέξης μαζί με μερικά «ξένα», πάντα τα ίδια για την ίδια λέξη.
+// Το πλήθος είναι σταθερό ανά επίπεδο, ώστε το σταυρόλεξο να μη μετακινείται από λέξη σε λέξη.
+const KEYCOUNT = { E: 10, M: 12, H: 14 };
+function lettersFor(x) {
+  const set = new Set(x.a), pool = [...'ΑΕΗΙΟΥΩΚΛΜΝΠΡΣΤΑΕΙΟΣΤΒΓΔΘΦΧΖΞΨ'];
+  let h = 7; for (const c of x.a + x.n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  while (set.size < KEYCOUNT[P.id[0]]) { h = (h * 1103515245 + 12345) >>> 0; set.add(pool[(h >>> 8) % pool.length]); }
+  return [...set].sort();
+}
 function buildKeys() {
-  const box = $('keys'); box.textContent = '';
-  for (const row of cfg.keys === 'alpha' ? ALPHA : PHONE) {
+  const box = $('keys'), smart = cfg.letters === 'smart'; box.textContent = '';
+  let rows = cfg.letters === 'phone' ? PHONE : ALPHA;
+  if (smart) { const l = lettersFor(w), h = Math.ceil(l.length / 2); rows = [l.slice(0, h), l.slice(h)]; }
+  box.classList.toggle('smart', smart);
+  for (const row of rows) {
     const d = document.createElement('div'); d.className = 'krow';
     for (const ch of row) {
       const b = document.createElement('button');
-      b.textContent = ch; b.dataset.key = ch; b.disabled = !!few && few.w === w && !few.set.has(ch);
+      b.textContent = ch; b.dataset.key = ch; b.disabled = few.has(w) && !w.a.includes(ch);
       d.append(b);
     }
     box.append(d);
@@ -122,7 +134,10 @@ function draw() {
   const ok = right(w) && (cfg.auto || S.done);
   $('clueMeta').textContent = `${w.n} ${DIR[w.d]} · ${ok ? 'Σωστό ✓' : w.a.length + ' γράμματα'}`;
   $('clueText').textContent = w.clue;
-  $('clue').classList.toggle('ok', ok);
+  $('clue').parentNode.classList.toggle('ok', ok);
+  const n = words.filter(x => cfg.auto || S.done ? right(x) : filled(x)).length;
+  $('count').textContent = `${n} από ${words.length} λέξεις`;
+  $('bar').style.width = 100 * n / words.length + '%';
   clueList($('side'));
 }
 function clueList(box) {
@@ -216,15 +231,11 @@ const HELP = {
     show([k]);
   },
   word() { show(w.keys.filter((k, i) => val(k) !== w.a[i])); },
-  few() {
-    const set = new Set(w.a), pool = [...'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ'].filter(c => !set.has(c));
-    for (let i = 0; i < 3; i++) set.add(pool.splice(Math.random() * pool.length | 0, 1)[0]);
-    few = { w, set }; buildKeys(); toast('Έμειναν μόνο λίγα γράμματα');
-  },
+  few() { few.add(w); buildKeys(); toast('Έμειναν λιγότερα γράμματα'); },
   check() {
     wrong = new Set(Object.keys(cells).filter(k => val(k) && val(k) !== cells[k].a));
     draw();
-    toast(wrong.size ? (wrong.size === 1 ? 'Ένα γράμμα είναι λάθος. Το βλέπεις με κόκκινο.' : `${wrong.size} γράμματα είναι λάθος. Τα βλέπεις με κόκκινο.`) : 'Ως εδώ όλα σωστά!', 3500);
+    toast(wrong.size ? (wrong.size === 1 ? 'Ένα λάθος, με κόκκινο χρώμα' : `${wrong.size} λάθη, με κόκκινο χρώμα`) : 'Ως εδώ όλα σωστά!', 3500);
   },
   async ask() {
     const pat = w.keys.map(k => val(k) || '_').join(' ');
@@ -260,7 +271,7 @@ function showHelp() {
   if (S.done) return toast('Το σταυρόλεξο είναι λυμένο');
   dialog('Βοήθεια', `<p>${w.n} ${DIR[w.d]}: <b>${w.clue}</b></p>` +
     opt('letter', 'Δείξε μου ένα γράμμα', 'Γράφει το επόμενο γράμμα της λέξης') +
-    opt('few', 'Λιγότερα γράμματα', 'Κρύβει όσα δεν χρειάζονται για τη λέξη') +
+    opt('few', 'Λιγότερα γράμματα', 'Αφήνει μόνο τα γράμματα που έχει η λέξη') +
     opt('check', 'Έλεγξε τα λάθη', 'Δείχνει με κόκκινο τα λάθος γράμματα') +
     opt('word', 'Δείξε όλη τη λέξη', 'Τη συμπληρώνει για σένα') +
     opt('say', 'Διάβασέ μου την ερώτηση', 'Την ακούς δυνατά') +
@@ -271,7 +282,7 @@ function showList() { dialog('Όλες οι ερωτήσεις', ''); clueList($
 function showHow() {
   dialog('Πώς παίζεται', `<ol>
     <li><b>Πάτα ένα τετράγωνο.</b> Η ερώτηση φαίνεται επάνω και η λέξη γίνεται γαλάζια.</li>
-    <li><b>Γράψε με τα μεγάλα γράμματα</b> που είναι κάτω. Τόνοι δεν χρειάζονται.</li>
+    <li><b>Γράψε με τα μεγάλα γράμματα</b> της οθόνης. Αλλάζουν για κάθε λέξη και τόνοι δεν χρειάζονται.</li>
     <li><b>Πάτα τα βέλη</b> δίπλα στην ερώτηση για να πας στην επόμενη.</li>
     <li><b>Πάτα ξανά το ίδιο τετράγωνο</b> για να αλλάξεις από οριζόντια σε κάθετα.</li>
     <li><b>Κόλλησες;</b> Πάτα Βοήθεια.</li></ol>
@@ -283,7 +294,7 @@ const group = (name, title, list) => `<div class="set"><p>${title}</p><div class
 function showSettings() {
   dialog('Ρυθμίσεις',
     group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
-    group('keys', 'Σειρά στα γράμματα', [['alpha', 'Αλφαβητικά'], ['phone', 'Όπως στο κινητό']]) +
+    group('letters', 'Ποια γράμματα να φαίνονται', [['smart', 'Λίγα, για κάθε λέξη'], ['alpha', 'Όλα, αλφαβητικά'], ['phone', 'Όλα, όπως στο κινητό']]) +
     group('auto', 'Να φαίνεται αμέσως αν μια λέξη είναι σωστή', [[true, 'Ναι'], [false, 'Όχι']]) +
     group('dark', 'Χρώμα οθόνης', [[false, 'Φωτεινό'], [true, 'Σκούρο']]) +
     ($('game').hidden ? '' : '<button class="plain" data-act="restart" style="width:100%">Ξεκίνα αυτό το σταυρόλεξο από την αρχή</button>'));
@@ -298,6 +309,17 @@ async function showInstall() {
 }
 
 /* ---------- Αρχική ---------- */
+// Μικρογραφία του σταυρόλεξου· τα γραμμένα τετράγωνα φαίνονται χρωματιστά.
+function mini(p, s) {
+  const seen = new Set(); let on = '', off = '';
+  for (const [, r, c, d, a] of p.words) for (let i = 0; i < a.length; i++) {
+    const y = r + i * d, x = c + i * (1 - d), k = key(y, x);
+    if (seen.has(k)) continue; seen.add(k);
+    const q = `M${x + .06} ${y + .06}h.88v.88h-.88z`;
+    if (s.v[k]) on += q; else off += q;
+  }
+  return `<svg class="mini" viewBox="0 0 ${p.cols} ${p.rows}" aria-hidden="true"><path class="off" d="${off}"/><path class="on" d="${on}"/></svg>`;
+}
 function drawHome() {
   P = null; w = null;
   $('game').hidden = true; $('home').hidden = false; document.title = 'Σταυρόλεξα';
@@ -306,14 +328,14 @@ function drawHome() {
   $('resume').hidden = !target;
   if (target) {
     $('resume').dataset.go = target.id;
-    $('resume').innerHTML = `${target === last ? 'Συνέχισε' : last ? 'Παίξε το επόμενο' : 'Ξεκίνα να παίζεις'}<small>${nameOf(target.id)}</small>`;
+    $('resume').innerHTML = `${mini(target, progress(target))}<span>${target === last ? 'Συνέχισε' : last ? 'Παίξε το επόμενο' : 'Ξεκίνα να παίζεις'}<small>${nameOf(target.id)}</small></span>`;
   }
-  $('levels').innerHTML = Object.keys(LEVELS).map(l => `<button data-level="${l}" aria-pressed="${l === cfg.level}">${LEVELS[l]}</button>`).join('');
+  $('levels').innerHTML = Object.keys(LEVELS).map(l => `<button data-level="${l}" aria-pressed="${l === cfg.level}">${LEVELS[l]}<small>${PUZZLES[l].filter(p => progress(p).done).length} από ${PUZZLES[l].length}</small></button>`).join('');
   const list = PUZZLES[cfg.level], st = list.map(progress);
-  $('listTitle').textContent = `Διάλεξε σταυρόλεξο (λυμένα ${st.filter(s => s.done).length} από ${list.length})`;
+  $('listTitle').textContent = 'Διάλεξε σταυρόλεξο';
   $('tiles').innerHTML = list.map((p, i) => {
     const part = !st[i].done && Object.keys(st[i].v).length;
-    return `<button class="tile ${st[i].done ? 'done' : part ? 'part' : ''}" data-go="${p.id}" aria-label="${nameOf(p.id)}${st[i].done ? ', λυμένο' : part ? ', μισό' : ''}">${i + 1}${st[i].done ? '<small><svg><use href="#i-check"/></svg></small>' : part ? '<small>μισό</small>' : ''}</button>`;
+    return `<button class="tile ${st[i].done ? 'done' : part ? 'part' : ''}" data-go="${p.id}" aria-label="${nameOf(p.id)}${st[i].done ? ', λυμένο' : part ? ', μισό' : ''}">${mini(p, st[i])}<b>${i + 1}</b>${st[i].done ? '<small><svg><use href="#i-check"/></svg></small>' : part ? '<small>μισό</small>' : ''}</button>`;
   }).join('');
 }
 function route() {
@@ -331,7 +353,7 @@ const ACT = {
   restart() {
     dialog('Από την αρχή;', `<p>Θα σβηστούν όλα τα γράμματα που έγραψες στο ${nameOf(P.id)}.</p><button class="opt" data-act="wipe">Ναι, σβήσ' τα</button><button class="opt" data-act="close">Όχι, άσ' τα όπως είναι</button>`);
   },
-  wipe() { S = { sig: sig(P), v: {}, shown: [], done: false }; wrong.clear(); few = null; save(); closeDlg(); w = null; pick(words[0]); }
+  wipe() { S = { sig: sig(P), v: {}, shown: [], done: false }; wrong.clear(); few = new Set(); save(); closeDlg(); w = null; pick(words[0]); }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button');

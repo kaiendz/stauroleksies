@@ -50,9 +50,10 @@
 <main id="game" hidden>
   <header class="top">
     <button class="ghost" data-act="home"><svg><use href="#i-back"/></svg>Πίσω</button>
-    <h1 id="gameTitle"></h1>
+    <div class="ttl"><h1 id="gameTitle"></h1><small id="count"></small></div>
     <button class="ghost" data-act="settings"><svg><use href="#i-gear"/></svg><span class="wide">Ρυθμίσεις</span><span class="sr narrow">Ρυθμίσεις</span></button>
   </header>
+  <div class="track" aria-hidden="true"><i id="bar"></i></div>
   <div class="play">
     <section class="clue" aria-label="Ερώτηση">
       <button class="arrow" data-act="prev" aria-label="Προηγούμενη ερώτηση"><svg><use href="#i-back"/></svg></button>
