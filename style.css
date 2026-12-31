@@ -14,11 +14,16 @@
 }
 [data-size="2"]{--k:1.16;--mincell:44px}
 [data-size="3"]{--k:1.36;--mincell:54px}
+/* Φόντα. --veil: το χρώμα του φόντου μισοδιάφανο, για να ξεχωρίζουν τα τετράγωνα. */
+:root{--scene:url(bg/kafeneio.svg);--veil:#1d5140b8}
+[data-scene=aigaio]{--bg:#17406e;--head:#10304f;--track:#0b2136;--sea:#17508c;--strong:#17508c;--edge:#0b2745;--scene:url(bg/aigaio.svg);--veil:#17406ebf}
+[data-scene=elaionas]{--bg:#3d4a24;--head:#2c3719;--track:#1d2510;--sea:#46582a;--strong:#46582a;--edge:#1f280f;--scene:url(bg/elaionas.svg);--veil:#3d4a24bf}
+[data-scene=akropoli]{--bg:#5e2b26;--head:#451d19;--track:#2f120f;--sea:#7a342b;--strong:#7a342b;--edge:#32130f;--scene:url(bg/akropoli.svg);--veil:#5e2b26bf}
 [data-dark]{
   --bg:#0c1f18; --onbg:#f3ecdb; --head:#081611; --track:#1c3a2f;
   --panel:#182c24; --ink:#f3ecdb; --soft:#c5bda6; --line:#3f5a4e; --mini:#4c665a; --keybg:#263f35; --keyline:#48655a;
   --sea:#2a6b55; --sea2:#263f35; --strong:#ffc55c;
-  --edge:#04100b; --cell:#efe7d4; --word:#e9c877; --hi:#e0a03a; --good:#8fdcae; --goodbg:#17402a; --bad:#ffb4ab; --badbg:#5a1c17;
+  --edge:#04100b; --cell:#efe7d4; --word:#e9c877; --hi:#e0a03a; --veil:#0c1f18d9; --good:#8fdcae; --goodbg:#17402a; --bad:#ffb4ab; --badbg:#5a1c17;
   color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0}
@@ -35,7 +40,10 @@ svg{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-wi
 .top h1{font-size:1.15rem}
 .ttl{text-align:center;line-height:1.1;min-width:0}.ttl small{white-space:nowrap;font-size:.8rem;font-weight:500}
 .track{height:6px;background:var(--track);flex:none}.track i{display:block;height:100%;width:0;background:var(--cur);transition:width .4s}
-#home .top h1{font-size:1.6rem;padding:.5rem .2rem}
+#home .top{background:var(--bg)}
+.scene{height:clamp(8rem,34vw,17rem);background:var(--scene) bottom/cover no-repeat}
+[data-dark] .scene{background:linear-gradient(#0c1f1880,#0c1f1880),var(--scene) bottom/cover}
+#home .top h1{font-size:2rem;padding:.4rem .3rem}
 .ghost{display:flex;align-items:center;gap:.35rem;min-height:46px;padding:0 .6rem;border-radius:10px;font-weight:600}
 .ghost:active{background:#ffffff33}
 
@@ -76,7 +84,7 @@ svg{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-wi
 .cluetext small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:.1rem}
 .clue.ok .cluetext{background:var(--goodbg)}.clue.ok .cluetext small{color:var(--good)}
 .clue.ok .arrow:last-child{background:var(--cur);color:var(--onhi)}
-.board{grid-area:board;overflow:auto;display:flex;padding:5px;overscroll-behavior:contain}
+.board{background:linear-gradient(var(--veil),var(--veil)),var(--scene) bottom/cover;grid-area:board;overflow:auto;display:flex;padding:5px;overscroll-behavior:contain}
 #grid{--c:40px;margin:auto;display:grid;gap:2px;flex:none}
 .cell{width:var(--c);height:var(--c);position:relative;background:var(--cell);color:#22201a;font-size:calc(var(--c)*.58);font-weight:700;line-height:1;padding:calc(var(--c)*.16) 0 0 calc(var(--c)*.1);display:grid;place-items:center;border-radius:calc(var(--c)*.14);box-shadow:inset 0 0 0 1.5px var(--edge),0 1.5px 0 var(--edge)}
 .cell i{position:absolute;left:calc(var(--c)*.09);top:calc(var(--c)*.09);font:650 max(8px,calc(var(--c)*.27))/1 Commissioner,sans-serif;color:#3a4c5b}
@@ -138,6 +146,7 @@ details summary{min-height:52px;display:flex;align-items:center;font-weight:700;
   .play{grid-template:"board clue" auto "board pad" auto "board side" minmax(0,1fr)/minmax(0,1fr) minmax(280px,min(46%,560px))}
   :root{--key:clamp(42px,8dvh,64px)}
   .pad{margin:8px 8px 0;border-radius:18px;padding:10px 8px}
+  .play{background:linear-gradient(var(--veil),var(--veil)),var(--scene) bottom/cover}.board{background:none}
   #side{display:block;grid-area:side;overflow:auto;background:var(--panel);margin:8px 8px 8px;border-radius:18px;padding:0 .7rem 1rem}
   .actions{grid-template-columns:1fr}.listbtn{display:none!important}
 }
@@ -164,10 +173,22 @@ dialog::backdrop{background:#06140fcc}
 .opt{display:block;width:100%;text-align:left;border:2px solid var(--line);border-radius:14px;padding:.7rem .9rem;margin-bottom:.55rem;font-weight:700;font-size:1.05rem;min-height:60px}
 .opt small{display:block;font-weight:500;font-size:.92rem;color:var(--soft)}
 .opt:active{background:var(--sea2)}
+/* Αρχική σε πλατιά οθόνη: η εικόνα σαν αφίσα αριστερά, τα σταυρόλεξα δεξιά */
+@media (min-aspect-ratio:1/1) and (min-width:560px){
+  #home{display:grid;grid-template:4.5rem 1fr/38% 1fr;min-height:100vh;min-height:100dvh}
+  #home .top{position:sticky;top:0;height:4.5rem;z-index:1}#home .top h1{font-size:1.55rem}
+  .scene,[data-dark] .scene{position:sticky;top:4.5rem;height:calc(100vh - 4.5rem);height:calc(100dvh - 4.5rem);background:var(--scene) 38% bottom/auto 74% no-repeat}
+  [data-scene=akropoli] .scene,[data-scene=elaionas] .scene{background-position-x:50%}
+  [data-dark] .scene{filter:brightness(.6)}
+  .wrap{grid-area:1/2/3/3;width:100%;padding-top:1.2rem}
+}
 .set{margin:.4rem 0 1.1rem}
 .set p{font-weight:700;margin-bottom:.4rem}
 .set .levels{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr))}
-.set button{font-size:.92rem;padding:.3rem .2rem}
+.scenes{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem}
+.scenes button{height:5.6rem;border:3px solid var(--line);border-radius:14px;background:bottom/cover;color:#fffaf0;font-weight:750;display:flex;align-items:flex-start;padding:.35rem .6rem;text-shadow:0 1px 3px #000a}
+.scenes [aria-pressed=true]{border-color:var(--cur);box-shadow:0 0 0 3px var(--ink)}
+.set .levels button{font-size:.92rem;padding:.3rem .2rem}
 .win{text-align:center}
 .win strong{display:block;font-size:2.2rem;font-weight:800;margin:.4rem 0}
 .win .primary{text-align:center;margin-bottom:.6rem}.win .plain{width:100%}

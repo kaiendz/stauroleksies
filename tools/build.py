@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Φτιάχνει το puzzles.js από το bank.txt.   Χρήση: python3 tools/build.py
-Προσοχή: αλλάζει τα σταυρόλεξα, άρα μηδενίζεται η πρόοδος όσων παίζουν ήδη."""
+Μόνο διορθώσεις ερωτήσεων:  python3 tools/build.py --clues
+Προσοχή: χωρίς το --clues αλλάζει τα σταυρόλεξα, άρα μηδενίζεται η πρόοδος όσων παίζουν ήδη."""
 import json, math, os, random, re, sys, unicodedata
 from collections import Counter
 from multiprocessing import Pool
@@ -104,7 +105,24 @@ def check(p):
 
 TRIES = 200
 
-if __name__ == '__main__':
+HEAD = '// Παράγεται από το tools/build.py — μην το αλλάζετε με το χέρι.\nconst PUZZLES = '
+OUT = os.path.join(HERE, '..', 'puzzles.js')
+
+def update_clues():
+    """Αλλάζει μόνο τις ερωτήσεις. Τα σταυρόλεξα και η πρόοδος των παικτών μένουν όπως είναι."""
+    bank = {w: c for lvl in load().values() for w, c in lvl.items()}
+    text = open(OUT, encoding='utf-8').read()
+    res = json.loads(text[text.index('{'):text.rindex(';')]); n = 0
+    for p in (p for ps in res.values() for p in ps):
+        for w in p['words']:
+            n += w[5] != bank[w[4]]; w[5] = bank[w[4]]
+    with open(OUT, 'w', encoding='utf-8') as f:
+        f.write(HEAD); json.dump(res, f, ensure_ascii=False, separators=(',', ':')); f.write(';\n')
+    print('Άλλαξαν', n, 'ερωτήσεις')
+
+if __name__ == '__main__' and '--clues' in sys.argv:
+    update_clues()
+elif __name__ == '__main__':
     bank, uses, pools, res = load(), {}, {}, {k: [] for k in LEVELS}
     for k, (C, R, target, extra) in LEVELS.items():
         uses[k], pools[k] = Counter(), dict(bank[k])
@@ -124,6 +142,5 @@ if __name__ == '__main__':
         cnt = Counter(w[4] for p in ps for w in p['words'])
         print(k, 'λέξεις/σταυρόλεξο', min(len(p['words']) for p in ps), '-', max(len(p['words']) for p in ps),
               '| διαφορετικές', len(cnt), '| συχνότερες', cnt.most_common(3))
-    with open(os.path.join(HERE, '..', 'puzzles.js'), 'w', encoding='utf-8') as f:
-        f.write('// Παράγεται από το tools/build.py — μην το αλλάζετε με το χέρι.\nconst PUZZLES = ')
-        json.dump(res, f, ensure_ascii=False, separators=(',', ':')); f.write(';\n')
+    with open(OUT, 'w', encoding='utf-8') as f:
+        f.write(HEAD); json.dump(res, f, ensure_ascii=False, separators=(',', ':')); f.write(';\n')

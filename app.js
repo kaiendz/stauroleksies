@@ -13,11 +13,13 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
 };
-const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, dark: false, level: 'E', last: null }, store.get('cfg', {}));
+const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
 const saveCfg = () => store.set('cfg', cfg);
 const applyCfg = () => {
   document.documentElement.dataset.size = cfg.size;
   document.documentElement.toggleAttribute('data-dark', cfg.dark);
+  document.documentElement.dataset.scene = cfg.scene;
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--head').trim();
 };
 
 const ALL = Object.values(PUZZLES).flat();
@@ -335,6 +337,7 @@ function showHow() {
     <p>Ό,τι γράφεις αποθηκεύεται μόνο του. Μπορείς να σταματήσεις όποτε θέλεις.</p>
     <button class="primary" data-act="close">Κατάλαβα</button>`);
 }
+const SCENES = { kafeneio: 'Καφενείο', aigaio: 'Αιγαίο', elaionas: 'Ελαιώνας', akropoli: 'Ακρόπολη' };
 const group = (name, title, list) => `<div class="set"><p>${title}</p><div class="levels" role="group" aria-label="${title}">` +
   list.map(([v, t]) => `<button data-set="${name}" data-v='${JSON.stringify(v)}' aria-pressed="${cfg[name] === v}">${t}</button>`).join('') + '</div></div>';
 function showSettings() {
@@ -342,6 +345,8 @@ function showSettings() {
     group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
     group('letters', 'Ποια γράμματα να φαίνονται', [['smart', 'Λίγα, για κάθε λέξη'], ['alpha', 'Όλα, αλφαβητικά'], ['phone', 'Όλα, όπως στο κινητό']]) +
     group('auto', 'Να φαίνεται αμέσως αν μια λέξη είναι σωστή', [[true, 'Ναι'], [false, 'Όχι']]) +
+    '<div class="set"><p>Φόντο</p><div class="scenes" role="group" aria-label="Φόντο">' + Object.entries(SCENES).map(([v, t]) =>
+      `<button data-set="scene" data-v='"${v}"' aria-pressed="${cfg.scene === v}" style="background-image:url(bg/${v}.svg)">${t}</button>`).join('') + '</div></div>' +
     group('dark', 'Χρώμα οθόνης', [[false, 'Φωτεινό'], [true, 'Σκούρο']]) +
     ($('game').hidden ? '' : '<button class="plain" data-act="restart" style="width:100%">Ξεκίνα αυτό το σταυρόλεξο από την αρχή</button>'));
 }
