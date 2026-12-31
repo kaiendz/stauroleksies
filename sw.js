@@ -1,6 +1,6 @@
 // Κάθε έκδοση κατεβαίνει ολόκληρη και μετά μπαίνει στη θέση της παλιάς. Έτσι ανοίγει αμέσως, παίζει χωρίς
 // ίντερνετ και δεν ανακατεύονται ποτέ αρχεία από δύο εκδόσεις. Το VERSION το γράφει το tools/version.py.
-const VERSION = '6c03285596';
+const VERSION = 'f9a30221d2';
 const CACHE = 'stavrolexa-' + VERSION;
 const FILES = ['./', 'style.css', 'app.js', 'puzzles.js', 'manifest.webmanifest', 'icons/icon.svg', 'bg/kafeneio.svg', 'bg/aigaio.svg', 'bg/elaionas.svg', 'bg/akropoli.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/commissioner-greek-wght-normal.woff2', 'fonts/commissioner-latin-wght-normal.woff2'];

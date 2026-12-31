@@ -197,6 +197,7 @@ dialog::backdrop{background:#06140fcc}
   [data-dark] .scene{filter:brightness(.6)}
   .wrap{grid-area:1/2/3/3;width:100%;padding-top:1.2rem}
 }
+.readopts{display:none}[data-read] .readopts{display:block}
 .set{margin:.4rem 0 1.1rem}
 .set p{font-weight:700;margin-bottom:.4rem}
 .set .levels{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr))}

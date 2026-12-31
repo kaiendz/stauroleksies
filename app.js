@@ -15,7 +15,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
 };
-const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, read: false, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
+const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, read: false, voice: '', rate: .95, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
 const saveCfg = () => store.set('cfg', cfg);
 const applyCfg = () => {
   document.documentElement.dataset.size = cfg.size;
@@ -276,15 +276,21 @@ function play(name) {
 const TTS = window.speechSynthesis;
 TTS?.getVoices();   // οι φωνές φορτώνουν στο παρασκήνιο
 let speech = null, readT, unlocked = false;
-const clueSpeech = () => `${w.clue}. ${w.a.length} γράμματα.`;
+const COUNT = ['', 'Ένα', 'Δύο', 'Τρία', 'Τέσσερα', 'Πέντε', 'Έξι', 'Επτά', 'Οκτώ', 'Εννέα', 'Δέκα', 'Έντεκα', 'Δώδεκα', 'Δεκατρία', 'Δεκατέσσερα', 'Δεκαπέντε'];
+// Όπως θα το έλεγε άνθρωπος: χωρίς εισαγωγικά και παρενθέσεις, με ολόκληρες τις συντομογραφίες.
+const spoken = t => t.replace(/π\.Χ\.?/g, 'προ Χριστού').replace(/[«»]/g, '').replace(/\s*\(/g, ', ').replace(/\)/g, '');
+const clueSpeech = () => { const t = spoken(w.clue); return `${t}${/[.…;]$/.test(t) ? '' : '.'} ${COUNT[w.a.length] || w.a.length} γράμματα.`; };
+// Οι ελληνικές φωνές της συσκευής, η πιο φυσική πρώτη.
+const score = v => (/natural|neural|premium|φυσικ/i.test(v.name) ? 8 : 0) + (/enhanced|βελτιωμέν|siri/i.test(v.name) ? 6 : 0) + (/google/i.test(v.name) ? 3 : 0) + (v.localService === false ? 2 : 0) - (/espeak|compact|eloquence/i.test(v.name + v.voiceURI) ? 5 : 0);
+const greek = () => (TTS ? [...TTS.getVoices()] : []).filter(v => /^el/i.test(v.lang)).sort((a, b) => score(b) - score(a));
 function hush() { clearTimeout(readT); TTS?.cancel(); }
 // asked: το ζήτησε με πάτημα, άρα του λέμε αν δεν γίνεται.
 function speak(text, asked) {
   if (!TTS) return asked && toast('Η συσκευή δεν μπορεί να διαβάσει δυνατά', 3500);
-  const voices = TTS.getVoices(), v = voices.find(x => /^el/i.test(x.lang));
+  const voices = TTS.getVoices(), g = greek(), v = g.find(x => x.voiceURI === cfg.voice) || g[0];
   if (voices.length && !v) return asked && toast('Η συσκευή δεν έχει ελληνική φωνή', 3500);
   hush();
-  speech = new SpeechSynthesisUtterance(text); speech.lang = 'el-GR'; speech.rate = .85; if (v) speech.voice = v;
+  speech = new SpeechSynthesisUtterance(text); speech.lang = 'el-GR'; speech.rate = cfg.rate; if (v) speech.voice = v;
   TTS.speak(speech); unlocked = true;
 }
 // Μικρή αναμονή, ώστε όποιος περνά γρήγορα τις ερωτήσεις να ακούει μόνο την τελευταία.
@@ -458,10 +464,20 @@ function showHow() {
 const SCENES = { kafeneio: 'Καφενείο', aigaio: 'Αιγαίο', elaionas: 'Ελαιώνας', akropoli: 'Ακρόπολη' };
 const group = (name, title, list) => `<div class="set"><p>${title}</p><div class="levels" role="group" aria-label="${title}">` +
   list.map(([v, t]) => `<button data-set="${name}" data-v='${JSON.stringify(v)}' aria-pressed="${cfg[name] === v}">${t}</button>`).join('') + '</div></div>';
+// Φαίνεται μόνο αν η συσκευή έχει πάνω από μία ελληνική φωνή. Τα ονόματα έρχονται από τη συσκευή.
+function voiceGroup() {
+  const g = greek(); if (g.length < 2) return '';
+  const now = (g.find(v => v.voiceURI === cfg.voice) || g[0]).voiceURI, esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  return '<div class="set"><p>Φωνή</p><div class="levels" role="group" aria-label="Φωνή">' + g.slice(0, 6).map((v, i) => {
+    const n = v.name.replace(/^(Microsoft|Google)\s+/i, '').replace(/\s+(Online\b.*|-\s.*)$/i, '');
+    return `<button data-set="voice" data-v="${esc(JSON.stringify(v.voiceURI))}" aria-pressed="${v.voiceURI === now}">${i + 1}. ${esc(n)}</button>`;
+  }).join('') + '</div></div>';
+}
 function showSettings() {
   dialog('Ρυθμίσεις',
     group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
-    group('read', 'Να διαβάζεται δυνατά κάθε ερώτηση', [[true, 'Ναι'], [false, 'Όχι']]) +
+    group('read', 'Να διαβάζεται δυνατά κάθε ερώτηση', [[true, 'Ναι'], [false, 'Όχι']]) + '<div class="readopts">' + voiceGroup() +
+    group('rate', 'Ταχύτητα ανάγνωσης', [[.78, 'Αργά'], [.95, 'Κανονικά']]) + '</div>' +
     group('sound', 'Ήχοι', [[true, 'Ναι'], [false, 'Όχι']]) +
     (CAN_BUZZ ? group('haptic', IOS ? 'Δόνηση (σε όσα iPhone το επιτρέπουν)' : 'Δόνηση στα γράμματα', [[true, 'Ναι'], [false, 'Όχι']]) : '') +
     group('letters', 'Ποια γράμματα να φαίνονται', [['smart', 'Λίγα, για κάθε λέξη'], ['alpha', 'Όλα, αλφαβητικά'], ['phone', 'Όλα, όπως στο κινητό']]) +
@@ -554,6 +570,7 @@ document.addEventListener('click', e => {
     cfg[d.set] = JSON.parse(d.v); saveCfg(); applyCfg();
     if (d.set === 'sound') play('good');
     if (d.set === 'haptic') buzz('good');
+    if (d.set === 'voice' || d.set === 'rate') speak(P && !S.done ? clueSpeech() : 'Έτσι θα ακούγονται οι ερωτήσεις.', true);
     if (d.set === 'read') { if (cfg.read) speak(P && !S.done ? clueSpeech() : 'Έτσι θα ακούγονται οι ερωτήσεις.', true); else hush(); }
     for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b);
     if (P) { buildKeys(); draw(); fit(); }
