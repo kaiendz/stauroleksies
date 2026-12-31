@@ -25,7 +25,6 @@ const applyCfg = () => {
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--head').trim();
 };
 
-const ALL = Object.values(PUZZLES).flat();
 const byId = id => ALL.find(p => p.id === id);
 const nameOf = id => `${ONE[id[0]]} ${id.slice(1)}`;
 const sig = p => p.words.map(w => w[4]).join('');
@@ -46,6 +45,17 @@ function progress(p) {
   migrate(p, s);
   return s && s.sig === sig(p) ? s : { sig: sig(p), v: {}, shown: [], done: false };
 }
+
+// Τα σταυρόλεξα ανανεώθηκαν. Όποιος είχε αρχίσει ή λύσει ένα παλιό το κρατά, ώσπου να το ξεκινήσει από την αρχή.
+const FRESH = {};
+for (const ps of Object.values(PUZZLES)) ps.forEach((p, i) => {
+  FRESH[p.id] = p;
+  const s = store.get('p:' + p.id, null), old = OLD_PUZZLES[p.id];
+  if (!s || s.sig === sig(p) || !old) return;
+  const q = progress(old);
+  if (q.done || Object.keys(q.v).length) ps[i] = old;
+});
+let ALL = Object.values(PUZZLES).flat();
 
 /* ---------- Κατάσταση παιχνιδιού ---------- */
 let P = null, S = null, words = [], cells = {}, cur = null, w = null, few = new Set(), wrong = new Set();
@@ -550,7 +560,13 @@ const ACT = {
   restart() {
     dialog('Από την αρχή;', `<p>Θα σβηστούν όλα τα γράμματα που έγραψες στο ${nameOf(P.id)}.</p><button class="opt" data-act="wipe">Ναι, σβήσ' τα</button><button class="opt" data-act="close">Όχι, άσ' τα όπως είναι</button>`);
   },
-  wipe() { S = { sig: sig(P), v: {}, shown: [], done: false }; wrong.clear(); few = new Set(); save(); closeDlg(); w = null; pick(words[0]); }
+  wipe() {
+    if (FRESH[P.id] !== P) {
+      const ps = PUZZLES[P.id[0]], p = FRESH[P.id]; ps[ps.indexOf(P)] = p; ALL = Object.values(PUZZLES).flat();
+      store.set('p:' + p.id, { sig: sig(p), v: {}, shown: [], done: false }); closeDlg(); return openPuzzle(p.id);
+    }
+    S = { sig: sig(P), v: {}, shown: [], done: false }; wrong.clear(); few = new Set(); save(); closeDlg(); w = null; pick(words[0]);
+  }
 };
 document.addEventListener('click', e => {
   idle(); unlockSpeech();

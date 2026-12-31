@@ -7,8 +7,8 @@ from collections import Counter
 from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__))
 COUNT = 24
-#            στήλες, γραμμές, λέξεις, άλλα επίπεδα που δανείζει
-LEVELS = {'E': (7, 8, 11, ''), 'M': (8, 9, 15, 'E'), 'H': (9, 10, 19, 'M')}
+#            στήλες, γραμμές, λέξεις (στόχος). Καμία λέξη δεν μπαίνει σε δύο σταυρόλεξα.
+LEVELS = {'E': (8, 8, 10), 'M': (9, 9, 11), 'H': (10, 10, 13)}
 LETTERS = set('ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ')
 
 def plain(s):
@@ -57,7 +57,7 @@ def attempt(job):
             p = (r + i * d, c + i * (1 - d)); g[p] = ch; own.add((p, d))
         placed.append((w, r, c, d))
     put(first, rng.randrange(R), rng.randint(0, C - len(first)), 0)
-    bias = rng.uniform(-.4, .3)
+    bias = rng.uniform(0, .8)             # οι μικρές λέξεις δένουν εύκολα: να μένουν και για τα επόμενα
     left = [w for w in words if w != first]
     while len(placed) < target:
         best = None
@@ -78,7 +78,7 @@ def attempt(job):
     for w, r, c, d in placed:
         n = sum((r + i*d + (1-d), c + i*(1-d) + d) in g or (r + i*d - (1-d), c + i*(1-d) - d) in g for i in range(len(w)))
         weak += n < 2
-    return len(placed) * 3 + crosses * 2 - weak * 1.5 - sum(use[p[0]] for p in placed), placed
+    return len(placed) * 6 + crosses * 1.5 - weak * 1.5 + .45 * sum(len(p[0]) for p in placed), placed
 
 def finish(pid, placed, clues):
     r0 = min(p[1] for p in placed); c0 = min(p[2] for p in placed)
@@ -103,7 +103,7 @@ def check(p):
     assert Counter(runs) == Counter(w[4] for w in p['words']), p['id']
     assert len(set(runs)) == len(runs), p['id']
 
-TRIES = 200
+TRIES = 110
 
 HEAD = '// Παράγεται από το tools/build.py — μην το αλλάζετε με το χέρι.\nconst PUZZLES = '
 OUT = os.path.join(HERE, '..', 'puzzles.js')
@@ -124,22 +124,23 @@ if __name__ == '__main__' and '--clues' in sys.argv:
     update_clues()
 elif __name__ == '__main__':
     bank, uses, pools, res = load(), {}, {}, {k: [] for k in LEVELS}
-    for k, (C, R, target, extra) in LEVELS.items():
+    for k, (C, R, target) in LEVELS.items():
         uses[k], pools[k] = Counter(), dict(bank[k])
-        for e in extra:                   # δανεικές λέξεις, με μικρότερη προτεραιότητα
-            for w, cl in bank[e].items(): pools[k][w] = cl; uses[k][w] = 1
         pools[k] = {w: c for w, c in pools[k].items() if len(w) <= max(R, C)}
     with Pool() as pool:
         for n in range(1, COUNT + 1):
-            jobs = [(f'{k}-{n}-{t}', list(pools[k]), uses[k], LEVELS[k][1], LEVELS[k][0], LEVELS[k][2])
+            jobs = [(f'{k}-{n}-{t}', [w for w in pools[k] if not uses[k][w]], uses[k], LEVELS[k][1], LEVELS[k][0], LEVELS[k][2])
                     for k in LEVELS for t in range(TRIES)]
             tries = pool.map(attempt, jobs, chunksize=2)
             for i, k in enumerate(LEVELS):
                 best = max(filter(None, tries[i * TRIES:(i + 1) * TRIES]), key=lambda t: t[0])[1]
                 for p in best: uses[k][p[0]] += 1
                 res[k].append(finish(f'{k}{n}', best, pools[k])); check(res[k][-1])
+    every = [w[4] for ps in res.values() for p in ps for w in p['words']]
+    assert len(every) == len(set(every)), 'επανάληψη λέξης'
     for k, ps in res.items():
         cnt = Counter(w[4] for p in ps for w in p['words'])
+        print(k, *[len(p['words']) for p in ps])
         print(k, 'λέξεις/σταυρόλεξο', min(len(p['words']) for p in ps), '-', max(len(p['words']) for p in ps),
               '| διαφορετικές', len(cnt), '| συχνότερες', cnt.most_common(3))
     with open(OUT, 'w', encoding='utf-8') as f:
