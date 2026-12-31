@@ -15,7 +15,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
 };
-const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
+const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
 const saveCfg = () => store.set('cfg', cfg);
 const applyCfg = () => {
   document.documentElement.dataset.size = cfg.size;
@@ -235,8 +235,31 @@ const SOUND = {
   win: (a, o, t) => [[293.7, 0], [311.1, .15], [370, .3], [392, .45], [440, .6], [392, .8], [370, .95], [440, 1.1], [587.3, 1.35]].forEach(([h, d], i) => {
     pluck(a, o, h, t + .1 + d, i === 8 ? 1.8 : .8, .3); pluck(a, o, h * 2.003, t + .1 + d, i === 8 ? 1.4 : .6, .12); })
 };
+/* ---------- Δόνηση ---------- */
+// Android: κανονική δόνηση. iPhone: δεν την επιτρέπει σε ιστοσελίδες· ο διακόπτης του Safari δίνει ένα μικρό
+// χτύπημα στα iOS 18 έως 26.4 περίπου. Όπου δεν γίνεται, απλώς δεν συμβαίνει τίποτα.
+const BUZZ = { tap: 15, del: 25, bad: [45, 70, 45], good: [30, 60, 45], win: [40, 70, 40, 70, 120] };
+const TOUCH = matchMedia('(any-pointer:coarse)').matches;
+const IOS = !navigator.vibrate && 'switch' in HTMLInputElement.prototype;
+const CAN_BUZZ = TOUCH && (!!navigator.vibrate || IOS);
+let tick = null;
+function buzz(name) {
+  if (!cfg.haptic || !CAN_BUZZ) return;
+  if (navigator.vibrate) { navigator.vibrate(BUZZ[name]); return; }
+  if (!tick) {
+    tick = document.createElement('label'); tick.hidden = true;
+    tick.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+    tick.addEventListener('click', e => e.stopPropagation());
+    document.body.append(tick);
+  }
+  tick.click();
+  if (name !== 'tap' && name !== 'del') setTimeout(() => tick.click(), 110);
+}
+
 let AC = null;
+// Ήχος και δόνηση μαζί, το καθένα με τη δική του ρύθμιση.
 function play(name) {
+  buzz(name);
   if (!cfg.sound) return;
   try {
     if (!AC) {
@@ -319,7 +342,7 @@ function after(touched) {
   for (const x of good) for (const k of x.keys) {
     const e = cells[k].el; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
   }
-  if (good.length) { navigator.vibrate?.(30); play('good'); }
+  if (good.length) play('good');
   if (good.some(x => x !== w)) toast(good.includes(w) ? 'Σωστά! Βρήκες δύο λέξεις μαζί.' : 'Βρήκες και μια δεύτερη λέξη!', 1800);
   else if (!good.length && touched.includes(w) && filled(w)) { play('bad'); toast('Κάτι δεν ταιριάζει. Πάτα ένα γράμμα για να σβηστεί.', 3500); }
 }
@@ -417,6 +440,7 @@ function showSettings() {
   dialog('Ρυθμίσεις',
     group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
     group('sound', 'Ήχοι', [[true, 'Ναι'], [false, 'Όχι']]) +
+    (CAN_BUZZ ? group('haptic', IOS ? 'Δόνηση (σε όσα iPhone το επιτρέπουν)' : 'Δόνηση στα γράμματα', [[true, 'Ναι'], [false, 'Όχι']]) : '') +
     group('letters', 'Ποια γράμματα να φαίνονται', [['smart', 'Λίγα, για κάθε λέξη'], ['alpha', 'Όλα, αλφαβητικά'], ['phone', 'Όλα, όπως στο κινητό']]) +
     group('auto', 'Να φαίνεται αμέσως αν μια λέξη είναι σωστή', [[true, 'Ναι'], [false, 'Όχι']]) +
     '<div class="set"><p>Φόντο</p><div class="scenes" role="group" aria-label="Φόντο">' + Object.entries(SCENES).map(([v, t]) =>
@@ -506,6 +530,7 @@ document.addEventListener('click', e => {
   else if (d.set) {
     cfg[d.set] = JSON.parse(d.v); saveCfg(); applyCfg();
     if (d.set === 'sound') play('good');
+    if (d.set === 'haptic') buzz('good');
     for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b);
     if (P) { buildKeys(); draw(); fit(); }
   }

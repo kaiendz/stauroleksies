@@ -6,6 +6,12 @@ let U,patch=(f,b)=>b;
 const server=http.createServer((q,r)=>{let f=decodeURIComponent(q.url.split('?')[0]);if(f==='/')f='/index.html';try{const b=fs.readFileSync(path.join(ROOT,path.normalize(f)));r.writeHead(200,{'content-type':MIME[path.extname(f)]||'text/plain'});r.end(patch(f,b,q))}catch{r.writeHead(404);r.end()}});
 let bad=0;const ok=(c,m)=>{if(!c||/^FAIL/.test(m))bad++;console.log(c?'ok  ':'FAIL',m)};
 const T={
+ async 'haptics: Android pattern, setting, off'(p){await p.addInitScript(()=>{window.V=[];Object.defineProperty(Navigator.prototype,'vibrate',{value(x){V.push(JSON.stringify(x));return true},configurable:true})});await p.goto(U+'#E1');await p.reload();await p.waitForTimeout(200);
+  const a=await p.evaluate(()=>w.a);for(const c of a)await p.tap(`[data-key=${c}]`);const v=await p.evaluate(()=>V.splice(0));
+  await p.evaluate(()=>showSettings());await p.tap('[data-set=haptic][data-v=false]');await p.evaluate(()=>{V.length=0;closeDlg();step(1);type('Ψ')});const off=await p.evaluate(()=>V.length);
+  return v.filter(x=>x==='15').length===a.length&&v.at(-1)==='[30,60,45]'&&off===0},
+ async 'haptics: iPhone fallback ticks and disturbs nothing'(p){const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.addInitScript(()=>{Object.defineProperty(Navigator.prototype,'vibrate',{value:undefined,configurable:true});Object.defineProperty(HTMLInputElement.prototype,'switch',{value:true,configurable:true})});await p.goto(U+'#E1');await p.reload();await p.waitForTimeout(200);
+  await p.tap(`[data-key=${await p.evaluate(()=>lettersFor(w).find(c=>c!==w.a[0]))}]`);return !errs.length&&await p.evaluate(()=>tick.firstChild.checked===true&&!!val(w.keys[0])&&cur===w.keys[1]&&!dlg.open)},
  async 'sounds: right one each time, clean level, silent when off'(p){await p.evaluate(()=>{location.hash='E1'});await p.waitForTimeout(200);const r=await p.evaluate(async()=>{
    const log=[],real=play;play=n=>{log.push(n);real(n)};const a=w;[...a.a].forEach((c,i)=>type(i?c:c));const k=words.find(x=>!right(x)&&x!==a);pick(k);type('Ψ');remove(k.keys.find(q=>val(q)==='Ψ'));for(const q in cells)S.v[q]=cells[q].a;after([k]);play=real;
    const peak={};for(const n in SOUND){const o=new OfflineAudioContext(1,48000*3.5,48000);SOUND[n](o,o.destination,0);const d=(await o.startRendering()).getChannelData(0);peak[n]=d.reduce((m,v)=>Math.max(m,Math.abs(v)),0)}
