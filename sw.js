@@ -1,8 +1,8 @@
 // Κάθε έκδοση κατεβαίνει ολόκληρη και μετά μπαίνει στη θέση της παλιάς. Έτσι ανοίγει αμέσως, παίζει χωρίς
 // ίντερνετ και δεν ανακατεύονται ποτέ αρχεία από δύο εκδόσεις. Το VERSION το γράφει το tools/version.py.
-const VERSION = 'e336a903d2';
+const VERSION = '60965afe20';
 const CACHE = 'stavrolexa-' + VERSION;
-const FILES = ['./', 'style.css', 'app.js', 'puzzles.js', 'puzzles-old.js', 'manifest.webmanifest', 'icons/icon.svg', 'bg/kafeneio.svg', 'bg/aigaio.svg', 'bg/elaionas.svg', 'bg/akropoli.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+const FILES = ['./', 'crossword.html', 'sudoku.html', 'style.css', 'common.js', 'home.js', 'crossword.js', 'puzzles.js', 'puzzles-old.js', 'sudoku.js', 'sudoku-data.js', 'manifest.webmanifest', 'icons/icon.svg', 'bg/kafeneio.svg', 'bg/aigaio.svg', 'bg/elaionas.svg', 'bg/akropoli.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/commissioner-greek-wght-normal.woff2', 'fonts/commissioner-latin-wght-normal.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(async f => {
   const r = await fetch(f + '?v=' + VERSION, { cache: 'reload' });

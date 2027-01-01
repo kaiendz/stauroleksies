@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="el" data-size="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Σουντόκου</title>
+<meta name="description" content="Σουντόκου με μεγάλους αριθμούς και βοήθεια που εξηγεί. Ελληνικά και αγγλικά.">
+<meta name="theme-color" content="#143c2f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Παιχνίδια">
+<meta property="og:title" content="Σουντόκου">
+<meta property="og:description" content="Σουντόκου με μεγάλους αριθμούς και βοήθεια που εξηγεί. Ελληνικά και αγγλικά.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/commissioner-greek-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM14 6.500l3.500 3.500"/></symbol>
+  <symbol id="i-erase" viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/></symbol>
+</svg>
+
+<main id="home" hidden>
+  <header class="top bar">
+    <a class="ghost" href="./"><svg><use href="#i-back"/></svg><span data-en="Games">Παιχνίδια</span></a>
+    <h1 data-en="Sudoku">Σουντόκου</h1>
+    <button class="ghost" data-act="settings"><svg><use href="#i-gear"/></svg><span data-en="Settings">Ρυθμίσεις</span></button>
+  </header>
+  <div class="scene" aria-hidden="true"></div>
+  <div class="wrap">
+    <button id="resume" class="primary big"></button>
+    <h2 data-en="Choose a level">Διάλεξε δυσκολία</h2>
+    <div class="levels four" role="group" aria-label="Δυσκολία" data-en-label="Level" id="levels"></div>
+    <h2 data-en="Choose a puzzle">Διάλεξε σουντόκου</h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="row"><button class="plain" data-act="how" data-en="How to play">Πώς παίζεται</button></div>
+  </div>
+</main>
+
+<main id="game" class="sudoku" hidden>
+  <header class="top bar">
+    <button class="ghost" data-act="home"><svg><use href="#i-back"/></svg><span data-en="Back">Πίσω</span></button>
+    <div class="ttl"><h1 id="gameTitle"></h1><small id="count"></small></div>
+    <button class="ghost" data-act="settings"><svg><use href="#i-gear"/></svg><span data-en="Settings">Ρυθμίσεις</span></button>
+  </header>
+  <div class="track" aria-hidden="true"><i id="bar"></i></div>
+  <div class="splay">
+    <div class="board" id="board"><div id="sgrid" role="group" aria-label="Σουντόκου" data-en-label="Sudoku"></div></div>
+    <div class="pad" id="pad">
+      <div class="tools3" id="tools">
+        <button data-act="undo" id="undo"><svg><use href="#i-undo"/></svg><span data-en="Undo">Αναίρεση</span></button>
+        <button data-act="notes" id="notes" aria-pressed="false"><svg><use href="#i-pen"/></svg><span data-en="Notes">Σημειώσεις</span></button>
+        <button data-act="help" id="helpBtn" class="strong"><svg><use href="#i-help"/></svg><span data-en="Help">Βοήθεια</span></button>
+      </div>
+      <div id="tip" role="status" hidden><span id="tipText"></span><button data-act="tip" data-en="OK">Εντάξει</button></div>
+      <div id="digits" role="group" aria-label="Αριθμοί" data-en-label="Numbers"></div>
+      <div id="after" hidden><button class="primary" data-act="home" data-en="All puzzles">Όλα τα σουντόκου</button><button class="plain" data-act="restart" data-en="Play again">Ξανά</button></div>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dhead"><h2 id="dlgTitle" tabindex="-1" autofocus></h2><button data-act="close" class="plain" data-en="Close">Κλείσιμο</button></div>
+  <div id="dlgBody"></div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<noscript><p style="padding:2rem">Για να παίξεις, ενεργοποίησε τη JavaScript στον περιηγητή σου.</p></noscript>
+<script src="common.js"></script>
+<script src="sudoku-data.js"></script>
+<script src="sudoku.js"></script>
+</body>
+</html>

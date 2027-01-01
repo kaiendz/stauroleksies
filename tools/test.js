@@ -45,13 +45,13 @@ const T={
   for(const d of[false,true])for(const s in SCENES){cfg.dark=d;cfg.scene=s;applyCfg();const g=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n);
    for(const[a,b]of[[g('onbg'),g('bg')],['#fffaf0',g('head')],['#ffffff',g('sea')],[g('strong'),g('panel')],[g('ink'),g('panel')],[g('soft'),g('panel')],[g('good'),g('goodbg')],['#22201a',g('cur')],['#22201a',g('word')]])if(R(a,b)<4.5)out.push([s,d,a,b,R(a,b).toFixed(2)].join())}return out});if(bad.length)console.log(bad);return !bad.length},
 };
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));U=`http://127.0.0.1:${server.address().port}/`;
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));U=`http://127.0.0.1:${server.address().port}/crossword.html`;
 try{require('child_process').execFileSync('python3',[path.join(__dirname,'version.py'),'--check'],{stdio:'pipe'});ok(1,'sw.js version is current')}catch{ok(0,'sw.js version is stale: run tools/version.py')}
 const b=await chromium.launch();
 async function bugs(){await Promise.all(Object.entries(T).map(async([n,f])=>{const x=await b.newContext({...devices['iPhone 13'],defaultBrowserType:undefined}),p=await x.newPage();p.setDefaultTimeout(4000);await p.goto(U);await p.evaluate(()=>store.set('seen',true));await p.reload();try{ok(await f(p),n)}catch(e){ok(0,n+' '+e.message.slice(0,150))}await x.close()}))}
 // Νέα έκδοση: δεν μπαίνει στη μέση του παιχνιδιού, μπαίνει στην αρχική, και η πρόοδος μένει.
 async function update(){const x=await b.newContext(),p=await x.newPage();p.setDefaultTimeout(5000);let v=0;
- patch=(f,buf,q)=>v&&q.headers['x-upd']===undefined&&f==='/sw.js'?buf.toString().replace(/VERSION = '.*?'/,"VERSION = 'new'"):v&&/v=new/.test(q.url)&&f==='/app.js'?buf+'\nwindow.NEW=1;':buf;
+ patch=(f,buf,q)=>v&&q.headers['x-upd']===undefined&&f==='/sw.js'?buf.toString().replace(/VERSION = '.*?'/,"VERSION = 'new'"):v&&/v=new/.test(q.url)&&f==='/crossword.js'?buf+'\nwindow.NEW=1;':buf;
  await p.goto(U);await p.evaluate(()=>{store.set('seen',true);return navigator.serviceWorker.ready});await p.reload();await p.click('#resume');await p.waitForSelector('.cell');await p.evaluate(()=>type('Ψ'));
  v=1;await p.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));await p.waitForFunction(()=>stale);
  ok(await p.isVisible('.cell')&&!await p.evaluate(()=>window.NEW),'update waits while playing');

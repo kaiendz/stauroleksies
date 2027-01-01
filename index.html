@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Σταυρόλεξα</title>
-<meta name="description" content="Ελληνικά σταυρόλεξα με μεγάλα γράμματα και εύκολη βοήθεια. Δωρεάν, χωρίς διαφημίσεις.">
+<title>Παιχνίδια</title>
+<meta name="description" content="Ελληνικά σταυρόλεξα και σουντόκου με μεγάλα γράμματα. Δωρεάν, χωρίς διαφημίσεις.">
 <meta name="theme-color" content="#143c2f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Σταυρόλεξα">
-<meta property="og:title" content="Σταυρόλεξα">
-<meta property="og:description" content="Ελληνικά σταυρόλεξα με μεγάλα γράμματα και εύκολη βοήθεια.">
+<meta name="apple-mobile-web-app-title" content="Παιχνίδια">
+<meta property="og:title" content="Παιχνίδια">
+<meta property="og:description" content="Ελληνικά σταυρόλεξα και σουντόκου με μεγάλα γράμματα. Δωρεάν, χωρίς διαφημίσεις.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -28,65 +28,31 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
 </svg>
 
-<main id="home" hidden>
+<script>if (/^#[EMH]\d+$/.test(location.hash)) location.replace('crossword.html' + location.hash);</script>
+<main id="home" class="menu">
   <header class="top">
-    <h1>Σταυρόλεξα</h1>
-    <button class="ghost" data-act="settings"><svg><use href="#i-gear"/></svg>Ρυθμίσεις</button>
+    <h1 data-en="Games">Παιχνίδια</h1>
+    <button class="ghost" data-act="settings"><svg><use href="#i-gear"/></svg><span data-en="Settings">Ρυθμίσεις</span></button>
   </header>
   <div class="scene" aria-hidden="true"></div>
   <div class="wrap">
-    <button id="resume" class="primary big"></button>
-    <h2>Διάλεξε δυσκολία</h2>
-    <div class="levels" role="group" aria-label="Δυσκολία" id="levels"></div>
-    <h2 id="listTitle"></h2>
-    <div class="tiles" id="tiles"></div>
-    <div class="row">
-      <button class="plain" data-act="how">Πώς παίζεται</button>
-      <button class="plain" data-act="install">Βάλ' το στην οθόνη του κινητού</button>
-    </div>
-  </div>
-</main>
-
-<main id="game" hidden>
-  <header class="top">
-    <button class="ghost" data-act="home"><svg><use href="#i-back"/></svg>Πίσω</button>
-    <div class="ttl"><h1 id="gameTitle"></h1><small id="count"></small></div>
-    <div class="tools">
-      <button class="ghost listbtn" data-act="list"><svg><use href="#i-list"/></svg>Ερωτήσεις</button>
-      <button class="ghost gear" data-act="settings"><svg><use href="#i-gear"/></svg>Ρυθμίσεις</button>
-    </div>
-  </header>
-  <div class="track" aria-hidden="true"><i id="bar"></i></div>
-  <div class="play">
-    <section class="clue" aria-label="Ερώτηση">
-      <button class="arrow" data-act="prev" aria-label="Προηγούμενη ερώτηση"><svg><use href="#i-back"/></svg></button>
-      <button class="cluetext" data-act="flip" id="clue" aria-live="polite"><small id="clueMeta"></small><span><b id="clueNo" aria-hidden="true"></b><span id="clueText"></span></span></button>
-      <button class="say" data-act="say" aria-label="Διάβασε ξανά την ερώτηση"><svg><use href="#i-sound"/></svg></button>
-      <button class="arrow" data-act="next" aria-label="Επόμενη ερώτηση"><svg><use href="#i-next"/></svg></button>
-    </section>
-    <div class="board" id="board"><div id="grid" role="group" aria-label="Σταυρόλεξο"></div></div>
-    <div class="pad" id="pad">
-      <div id="coach" hidden><span id="coachText" role="status"></span><button data-act="coach">Εντάξει</button></div>
-      <div id="strip" role="group" aria-label="Η απάντηση"></div>
-      <div class="input">
-        <div id="keys" role="group" aria-label="Γράμματα"></div>
-        <button id="nextBig" data-act="next">Επόμενη λέξη<svg><use href="#i-next"/></svg></button>
-        <button class="help" id="helpBtn" data-act="help"><svg><use href="#i-help"/></svg>Βοήθεια</button>
-      </div>
-    </div>
-    <aside id="side" aria-label="Όλες οι ερωτήσεις"></aside>
+    <a id="resume" class="primary big" hidden></a>
+    <h2 data-en="Choose a game">Διάλεξε παιχνίδι</h2>
+    <nav class="games" id="games" aria-label="Παιχνίδια" data-en-label="Games"></nav>
+    <h2>Γλώσσα / Language</h2>
+    <div class="levels two" role="group" aria-label="Γλώσσα / Language" id="lang"></div>
+    <div class="row"><button class="plain" data-act="install" data-en="Add to home screen">Βάλ' το στην οθόνη του κινητού</button></div>
   </div>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
-  <div class="dhead"><h2 id="dlgTitle" tabindex="-1" autofocus></h2><button data-act="close" class="plain">Κλείσιμο</button></div>
+  <div class="dhead"><h2 id="dlgTitle" tabindex="-1" autofocus></h2><button data-act="close" class="plain" data-en="Close">Κλείσιμο</button></div>
   <div id="dlgBody"></div>
 </dialog>
 <div id="toast" role="status"></div>
 
 <noscript><p style="padding:2rem">Για να παίξεις, ενεργοποίησε τη JavaScript στον περιηγητή σου.</p></noscript>
-<script src="puzzles.js"></script>
-<script src="puzzles-old.js"></script>
-<script src="app.js"></script>
+<script src="common.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

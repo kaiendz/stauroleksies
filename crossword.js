@@ -1,5 +1,4 @@
 'use strict';
-const $ = id => document.getElementById(id);
 const LEVELS = { E: 'Εύκολα', M: 'Μέτρια', H: 'Δύσκολα' };
 const ONE = { E: 'Εύκολο', M: 'Μέτριο', H: 'Δύσκολο' };
 const DIR = ['Οριζόντια', 'Κάθετα'], ARROW = ['→', '↓'];
@@ -9,21 +8,6 @@ const PHONE = ['ΕΡΤΥΘΙΟΠ', 'ΑΣΔΦΓΗΞΚΛ', 'ΖΧΨΩΒΝΜ'];
 const LATIN = { A: 'Α', B: 'Β', G: 'Γ', D: 'Δ', E: 'Ε', Z: 'Ζ', H: 'Η', U: 'Θ', I: 'Ι', K: 'Κ', L: 'Λ', M: 'Μ', N: 'Ν', J: 'Ξ', O: 'Ο', P: 'Π', R: 'Ρ', S: 'Σ', W: 'Σ', T: 'Τ', Y: 'Υ', F: 'Φ', X: 'Χ', C: 'Ψ', V: 'Ω' };
 
 const key = (r, c) => r + ',' + c;
-
-/* ---------- Αποθήκευση ---------- */
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
-};
-const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, read: false, voice: '', rate: .95, dark: false, scene: 'kafeneio', level: 'E', last: null }, store.get('cfg', {}));
-const saveCfg = () => store.set('cfg', cfg);
-const applyCfg = () => {
-  document.documentElement.dataset.size = cfg.size;
-  document.documentElement.toggleAttribute('data-dark', cfg.dark);
-  document.documentElement.dataset.scene = cfg.scene;
-  document.documentElement.toggleAttribute('data-read', cfg.read);
-  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--head').trim();
-};
 
 const byId = id => ALL.find(p => p.id === id);
 const nameOf = id => `${ONE[id[0]]} ${id.slice(1)}`;
@@ -76,7 +60,7 @@ function openPuzzle(id) {
     o.words[x.d] = x; if (!i) o.n = x.n;
   });
   for (const k in cells) cells[k].words = cells[k].words.filter(Boolean);
-  cfg.last = id; cfg.level = id[0]; saveCfg();
+  cfg.game = 'crossword'; cfg.last = id; cfg.level = id[0]; saveCfg();
   $('home').hidden = true; $('game').hidden = false;
   $('gameTitle').textContent = nameOf(id);
   document.title = nameOf(id) + ' – Σταυρόλεξα';
@@ -214,74 +198,6 @@ function idle() {
   $('helpBtn').classList.remove('hint'); clearTimeout(idleT);
   idleT = setTimeout(() => { if (P && !S.done && !right(w)) $('helpBtn').classList.add('hint'); }, 40000);
 }
-let toastT;
-function toast(t, ms = 2400) {
-  const e = $('toast'), open = $('dlg').open;
-  (open ? $('dlg') : document.body).append(e);
-  e.textContent = t; e.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms);
-}
-
-/* ---------- Ήχοι ---------- */
-// Φτιάχνονται από τον κώδικα, χωρίς αρχεία: πούλι από τάβλι για τα γράμματα, νύξη χορδής για τις λέξεις.
-function pluck(ac, out, hz, at, len, vol) {   // Karplus–Strong
-  const sr = ac.sampleRate, n = Math.floor(sr * len), N = Math.round(sr / hz), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = i < N ? Math.random() * 2 - 1 : .497 * (d[i - N] + (d[i - N - 1] || 0));
-  for (let i = 0, e = Math.floor(sr * .05); i < e; i++) d[n - 1 - i] *= i / e;
-  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 3200; g.gain.value = vol;
-  s.connect(f).connect(g).connect(out); s.start(at);
-}
-function knock(ac, out, hz, at, vol) {
-  const o = ac.createOscillator(), g = ac.createGain();
-  o.type = 'triangle'; o.frequency.setValueAtTime(hz, at); o.frequency.exponentialRampToValueAtTime(hz * .55, at + .05);
-  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .002); g.gain.exponentialRampToValueAtTime(.0001, at + .07);
-  o.connect(g).connect(out); o.start(at); o.stop(at + .08);
-}
-const SOUND = {
-  tap: (a, o, t) => knock(a, o, 720, t, .22),
-  del: (a, o, t) => knock(a, o, 380, t, .22),
-  bad: (a, o, t) => { knock(a, o, 260, t, .3); knock(a, o, 210, t + .13, .3); },
-  good: (a, o, t) => [[440, .05], [587.3, .17]].forEach(([h, d]) => { pluck(a, o, h, t + d, .9, .3); pluck(a, o, h * 2.003, t + d, .7, .12); }),
-  win: (a, o, t) => [[293.7, 0], [311.1, .15], [370, .3], [392, .45], [440, .6], [392, .8], [370, .95], [440, 1.1], [587.3, 1.35]].forEach(([h, d], i) => {
-    pluck(a, o, h, t + .1 + d, i === 8 ? 1.8 : .8, .3); pluck(a, o, h * 2.003, t + .1 + d, i === 8 ? 1.4 : .6, .12); })
-};
-/* ---------- Δόνηση ---------- */
-// Android: κανονική δόνηση. iPhone: δεν την επιτρέπει σε ιστοσελίδες· ο διακόπτης του Safari δίνει ένα μικρό
-// χτύπημα στα iOS 18 έως 26.4 περίπου. Όπου δεν γίνεται, απλώς δεν συμβαίνει τίποτα.
-const BUZZ = { tap: 15, del: 25, bad: [45, 70, 45], good: [30, 60, 45], win: [40, 70, 40, 70, 120] };
-const TOUCH = matchMedia('(any-pointer:coarse)').matches;
-const IOS = !navigator.vibrate && 'switch' in HTMLInputElement.prototype;
-const CAN_BUZZ = TOUCH && (!!navigator.vibrate || IOS);
-let tick = null;
-function buzz(name) {
-  if (!cfg.haptic || !CAN_BUZZ) return;
-  if (navigator.vibrate) { navigator.vibrate(BUZZ[name]); return; }
-  if (!tick) {
-    tick = document.createElement('label'); tick.hidden = true;
-    tick.innerHTML = '<input type="checkbox" switch tabindex="-1">';
-    tick.addEventListener('click', e => e.stopPropagation());
-    document.body.append(tick);
-  }
-  tick.click();
-  if (name !== 'tap' && name !== 'del') setTimeout(() => tick.click(), 110);
-}
-
-let AC = null;
-// Ήχος και δόνηση μαζί, το καθένα με τη δική του ρύθμιση.
-function play(name) {
-  buzz(name);
-  if (!cfg.sound) return;
-  try {
-    if (!AC) {
-      if (navigator.audioSession) navigator.audioSession.type = 'ambient';   // iPhone: σέβεται τη σίγαση και δεν κόβει τη μουσική
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    const go = () => SOUND[name](AC, AC.destination, AC.currentTime + .01);
-    if (AC.state === 'running') go(); else AC.resume().then(go, () => {});
-  } catch { /* χωρίς ήχο */ }
-}
-
 /* ---------- Ανάγνωση ---------- */
 const TTS = window.speechSynthesis;
 TTS?.getVoices();   // οι φωνές φορτώνουν στο παρασκήνιο
@@ -336,9 +252,7 @@ function step(by) {
     if (S.done || full || !(cfg.auto ? right(x) : filled(x)) || j === n) return pick(x);
   }
 }
-// Το χέρι που τρέμει πατά συχνά δύο φορές: το δεύτερο πάτημα δεν πρέπει να κάνει κάτι άλλο.
 let foundAt = 0, removedAt = 0, removedK = null;
-const TWICE = 450;
 function tap(k) {
   if (k === removedK && Date.now() - removedAt < TWICE) return;
   const o = cells[k], other = o.words.find(x => x !== w);
@@ -436,13 +350,6 @@ function show(ks) {
 }
 
 /* ---------- Παράθυρα ---------- */
-function dialog(title, html) {
-  $('dlgTitle').textContent = title; $('dlgBody').innerHTML = html;
-  if (!$('dlg').open) $('dlg').showModal();
-  $('dlg').scrollTop = 0;
-}
-const closeDlg = () => { if ($('dlg').open) $('dlg').close(); };
-const opt = (h, t, s) => `<button class="opt" data-help="${h}">${t}<small>${s}</small></button>`;
 function showHelp() {
   if (S.done) return toast('Το σταυρόλεξο είναι λυμένο');
   dialog('Βοήθεια', `<p>${w.n} ${DIR[w.d]}: <b>${w.clue}</b></p>` +
@@ -471,9 +378,6 @@ function showHow() {
     <p>Ό,τι γράφεις αποθηκεύεται μόνο του. Μπορείς να σταματήσεις όποτε θέλεις.</p>
     <button class="primary" data-act="close">Κατάλαβα</button>`);
 }
-const SCENES = { kafeneio: 'Καφενείο', aigaio: 'Αιγαίο', elaionas: 'Ελαιώνας', akropoli: 'Ακρόπολη' };
-const group = (name, title, list) => `<div class="set"><p>${title}</p><div class="levels" role="group" aria-label="${title}">` +
-  list.map(([v, t]) => `<button data-set="${name}" data-v='${JSON.stringify(v)}' aria-pressed="${cfg[name] === v}">${t}</button>`).join('') + '</div></div>';
 // Φαίνεται μόνο αν η συσκευή έχει πάνω από μία ελληνική φωνή. Τα ονόματα έρχονται από τη συσκευή.
 function voiceGroup() {
   const g = greek(); if (g.length < 2) return '';
@@ -485,27 +389,15 @@ function voiceGroup() {
 }
 function showSettings() {
   dialog('Ρυθμίσεις',
-    group('size', 'Μέγεθος γραμμάτων', [[1, 'Κανονικό'], [2, 'Μεγάλο'], [3, 'Πολύ μεγάλο']]) +
+    sizeGroup() +
     group('read', 'Να διαβάζεται δυνατά κάθε ερώτηση', [[true, 'Ναι'], [false, 'Όχι']]) + '<div class="readopts">' + voiceGroup() +
     group('rate', 'Ταχύτητα ανάγνωσης', [[.78, 'Αργά'], [.95, 'Κανονικά']]) + '</div>' +
-    group('sound', 'Ήχοι', [[true, 'Ναι'], [false, 'Όχι']]) +
-    (CAN_BUZZ ? group('haptic', IOS ? 'Δόνηση (σε όσα iPhone το επιτρέπουν)' : 'Δόνηση στα γράμματα', [[true, 'Ναι'], [false, 'Όχι']]) : '') +
+    soundGroups() +
     group('letters', 'Ποια γράμματα να φαίνονται', [['smart', 'Λίγα, για κάθε λέξη'], ['alpha', 'Όλα, αλφαβητικά'], ['phone', 'Όλα, όπως στο κινητό']]) +
     group('auto', 'Να φαίνεται αμέσως αν μια λέξη είναι σωστή', [[true, 'Ναι'], [false, 'Όχι']]) +
-    '<div class="set"><p>Φόντο</p><div class="scenes" role="group" aria-label="Φόντο">' + Object.entries(SCENES).map(([v, t]) =>
-      `<button data-set="scene" data-v='"${v}"' aria-pressed="${cfg.scene === v}" style="background-image:url(bg/${v}.svg)">${t}</button>`).join('') + '</div></div>' +
-    group('dark', 'Χρώμα οθόνης', [[false, 'Φωτεινό'], [true, 'Σκούρο']]) +
+    lookGroups() +
     ($('game').hidden ? '' : '<button class="plain" data-act="restart" style="width:100%">Ξεκίνα αυτό το σταυρόλεξο από την αρχή</button>'));
 }
-let installEvt = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-async function showInstall() {
-  if (installEvt) { const e = installEvt; installEvt = null; e.prompt(); return; }
-  dialog('Βάλ\' το στην οθόνη', `<p><b>iPhone ή iPad (Safari)</b></p><ol><li>Πάτα το κουμπί με το τετράγωνο και το βέλος προς τα πάνω.</li><li>Διάλεξε «Προσθήκη στην οθόνη Αφετηρίας».</li><li>Πάτα «Προσθήκη».</li></ol>
-    <p><b>Android (Chrome)</b></p><ol><li>Πάτα τις τρεις τελείες επάνω δεξιά.</li><li>Διάλεξε «Προσθήκη στην αρχική οθόνη» ή «Εγκατάσταση».</li></ol>
-    <p>Μετά ανοίγει με ένα πάτημα, ακόμα και χωρίς ίντερνετ.</p>`);
-}
-
 /* ---------- Αρχική ---------- */
 // Μικρογραφία του σταυρόλεξου· τα γραμμένα τετράγωνα φαίνονται χρωματιστά.
 function mini(p, s) {
@@ -525,7 +417,6 @@ function leftOf(p) {
 function drawHome() {
   P = null; w = null;
   $('game').hidden = true; $('home').hidden = false; document.title = 'Σταυρόλεξα';
-  document.querySelector('[data-act=install]').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const last = cfg.last && byId(cfg.last), lp = last && progress(last);
   const target = last && !lp.done ? last : PUZZLES[cfg.level].concat(ALL).find(p => !progress(p).done);
   $('resume').hidden = !target;
@@ -541,7 +432,6 @@ function drawHome() {
     return `<button class="tile ${st[i].done ? 'done' : part ? 'part' : ''}" data-go="${p.id}" aria-label="${nameOf(p.id)}${st[i].done ? ', λυμένο' : part ? ', μισό' : ''}">${mini(p, st[i])}<b>${i + 1}</b>${st[i].done ? '<small><svg><use href="#i-check"/></svg></small>' : part ? '<small>μισό</small>' : ''}</button>`;
   }).join('');
 }
-let stale = false;   // υπάρχει νεότερη έκδοση· μπαίνει όταν ο παίκτης βρεθεί στην αρχική
 function route() {
   closeDlg();
   hush();
@@ -555,7 +445,7 @@ const goHome = () => { closeDlg(); if (fromHome) { fromHome = false; return hist
 /* ---------- Χειρισμός ---------- */
 const ACT = {
   coach: endCoach, say: HELP.say,
-  settings: showSettings, how: showHow, install: showInstall, help: showHelp, list: showList, close: closeDlg, home: goHome,
+  settings: showSettings, how: showHow, help: showHelp, list: showList, close: closeDlg, home: goHome,
   prev: () => step(-1), next: () => step(1), flip,
   restart() {
     dialog('Από την αρχή;', `<p>Θα σβηστούν όλα τα γράμματα που έγραψες στο ${nameOf(P.id)}.</p><button class="opt" data-act="wipe">Ναι, σβήσ' τα</button><button class="opt" data-act="close">Όχι, άσ' τα όπως είναι</button>`);
@@ -583,9 +473,7 @@ document.addEventListener('click', e => {
   else if (d.go) { if (location.hash.slice(1) === d.go) route(); else if (P) { history.replaceState(null, '', '#' + d.go); route(); } else { fromHome = true; location.hash = d.go; } }
   else if (d.level) { cfg.level = d.level; saveCfg(); drawHome(); }
   else if (d.set) {
-    cfg[d.set] = JSON.parse(d.v); saveCfg(); applyCfg();
-    if (d.set === 'sound') play('good');
-    if (d.set === 'haptic') buzz('good');
+    setOption(b);
     if (d.set === 'voice' || d.set === 'rate') speak(P && !S.done ? clueSpeech() : 'Έτσι θα ακούγονται οι ερωτήσεις.', true);
     if (d.set === 'read') { if (cfg.read) speak(P && !S.done ? clueSpeech() : 'Έτσι θα ακούγονται οι ερωτήσεις.', true); else hush(); }
     for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b);
@@ -617,17 +505,6 @@ addEventListener('hashchange', route);
 new ResizeObserver(fit).observe($('board'));
 document.fonts?.ready.then(fit);
 
+const canReload = () => !P;
 applyCfg();
 route();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  const sw = navigator.serviceWorker; let had = !!sw.controller;
-  sw.addEventListener('controllerchange', () => {
-    if (!had) { had = true; return; }
-    stale = true; if (!P && !$('dlg').open) location.reload();
-  });
-  sw.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-    // Το εικονίδιο στην οθόνη μένει ανοιχτό για μέρες: κοίτα για νέα έκδοση όταν ξανανοίγει.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
-  }).catch(() => {});
-}
-navigator.storage?.persist?.().catch(() => {});
