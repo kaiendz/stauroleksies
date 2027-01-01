@@ -10,7 +10,7 @@ function progress(p) {
 }
 
 /* ---------- Κατάσταση ---------- */
-let P = null, S = null, N = 9, BH = 3, BW = 3, cur = 0, notes = false, units = [], peers = [], els = [], past = [], wrong = new Set(), lit = null;
+let P = null, S = null, N = 9, BH = 3, BW = 3, cur = 0, notes = false, units = [], peers = [], els = [], past = [], wrong = new Set(), lit = null, hot = [];
 const given = i => +P.g[i];
 const val = i => given(i) || S.v[i] || 0;
 const good = i => val(i) === +P.s[i];
@@ -19,7 +19,7 @@ const save = () => store.set('s:' + P.id, S);
 const range = n => [...Array(n).keys()];
 
 function openPuzzle(id) {
-  P = byId(id); S = progress(P); past = []; wrong = new Set(); lit = null; notes = false;
+  P = byId(id); S = progress(P); past = []; wrong = new Set(); lit = null; hot = []; notes = false;
   N = id[0] === 'k' ? 6 : 9; BH = N === 6 ? 2 : 3; BW = 3;
   const rows = range(N).map(r => range(N).map(c => r * N + c)), cols = range(N).map(c => range(N).map(r => r * N + c));
   const boxes = range(N).map(b => range(N).map(i => (Math.floor(b / (N / BW)) * BH + Math.floor(i / BW)) * N + (b % (N / BW)) * BW + i % BW));
@@ -40,7 +40,9 @@ function fit() {
   const b = $('board'), lines = N === 9 ? 16 : 14;
   $('sgrid').style.setProperty('--c', Math.max(24, Math.min(Math.floor((Math.min(b.clientWidth, b.clientHeight) - 10 - lines) / N), 84)) + 'px');
 }
-const cands = i => val(i) ? [] : range(N).map(d => d + 1).filter(d => ![...peers[i]].some(j => val(j) === d));
+const fits = i => val(i) ? [] : range(N).map(d => d + 1).filter(d => ![...peers[i]].some(j => val(j) === d));
+// S.x: όσα έχει ήδη αποκλείσει με λογική η «Βοήθεια». Ισχύουν πάντα, γιατί η λύση είναι μία.
+const cands = i => fits(i).filter(d => !S.x?.[i]?.includes(d));
 
 /* ---------- Εμφάνιση ---------- */
 function draw() {
@@ -50,20 +52,21 @@ function draw() {
   els.forEach((e, i) => {
     const x = val(i), n = !x && S.n[i]?.length ? S.n[i] : null, bad = x && !given(i) && !good(i) && (cfg.sAuto || wrong.has(i));
     if (x && !bad) left[x] = (left[x] || 0) + 1;
-    e.innerHTML = n ? `<i>${range(N).map(d => `<u>${n.includes(d + 1) ? d + 1 : ''}</u>`).join('')}</i>` : x || '';
-    e.className = 'sq' + (given(i) ? ' given' : '') + (i === cur && !S.done ? ' cur' : lit ? (lit.includes(i) ? ' unit' : '') : S.done ? '' : v && x === v ? ' same' : peers[cur].has(i) ? ' peer' : '') + (bad ? ' wrong' : '') + (S.shown.includes(i) ? ' shown' : '');
+    e.innerHTML = n ? `<i>${range(N).map(d => `<u${d + 1 === v ? ' class="hit"' : ''}>${n.includes(d + 1) ? d + 1 : ''}</u>`).join('')}</i>` : x || '';
+    e.className = 'sq' + (given(i) ? ' given' : '') + (lit && hot.length ? (hot.includes(i) ? ' same' : lit.includes(i) ? ' unit' : '') : i === cur && !S.done ? ' cur' : lit ? (lit.includes(i) ? ' unit' : '') : S.done ? '' : v && x === v ? ' same' : peers[cur].has(i) ? ' peer' : '') + (bad ? ' wrong' : '') + (S.shown.includes(i) ? ' shown' : '');
     e.setAttribute('aria-label', `${L('Γραμμή', 'Row')} ${Math.floor(i / N) + 1}, ${L('στήλη', 'column')} ${i % N + 1}: ${x || (n ? L('σημειώσεις', 'notes') + ' ' + n.join(' ') : L('κενό', 'empty'))}${bad ? L(', λάθος', ', wrong') : ''}`);
   });
-  for (const b of $('digits').querySelectorAll('[data-d]')) { const full = left[b.dataset.d] >= N; b.classList.toggle('full', full); b.setAttribute('aria-label', b.dataset.d + (full ? L(', συμπληρώθηκε', ', complete') : '')); }
+  for (const b of $('digits').querySelectorAll('[data-d]')) { const full = left[b.dataset.d] >= N; b.classList.toggle('full', full); b.classList.toggle('noted', !v && !!S.n[cur]?.includes(+b.dataset.d)); b.setAttribute('aria-label', b.dataset.d + (full ? L(', συμπληρώθηκε', ', complete') : '')); }
   $('digits').classList.toggle('noting', notes); $('notes').setAttribute('aria-pressed', notes); $('undo').disabled = !past.length;
   const all = N * N - [...P.g].filter(c => c !== '0').length, n = range(N * N).filter(i => !given(i) && val(i)).length;
   $('count').textContent = S.done ? L('Λύθηκε', 'Solved') : all - n === 1 ? L('Μένει 1', '1 left') : L(`Μένουν ${all - n}`, `${all - n} left`);
   $('bar').style.width = 100 * n / all + '%';
   $('digits').hidden = S.done; $('after').hidden = !S.done; if (S.done) { $('tools').hidden = true; $('tip').hidden = true; }
 }
-function tip(t) { $('tipText').textContent = t; $('tip').hidden = !t; $('tools').hidden = !!t; }
+function tip(t, more) { $('tipText').textContent = t; $('tipBtn').textContent = more ? L('Συνέχεια', 'Next') : L('Εντάξει', 'OK'); $('tipBtn').dataset.act = more ? 'more' : 'tip'; $('tip').hidden = !t; $('tools').hidden = !!t; }
 const firstTip = () => tip(store.get('seenS', false) ? '' : L('Διάλεξε ένα άδειο τετράγωνο και πάτα έναν αριθμό.', 'Pick an empty square, then tap a number.'));
-function endTip() { store.set('seenS', true); lit = null; tip(''); draw(); }
+const clearHint = () => { if (lit) { lit = null; hot = []; tip(''); } };
+function endTip() { store.set('seenS', true); clearHint(); tip(''); draw(); }
 
 /* ---------- Κίνηση ---------- */
 const remember = () => { past.push(JSON.stringify([S.v, S.n, S.shown, cur])); if (past.length > 200) past.shift(); };
@@ -71,7 +74,7 @@ let typedAt = 0, typedD = 0;
 function type(d) {
   if (S.done) return;
   if (d === typedD && Date.now() - typedAt < TWICE) return;
-  typedD = d; typedAt = Date.now(); lit = null;
+  typedD = d; typedAt = Date.now(); clearHint();
   if (locked(cur)) return toast(given(cur) ? L('Αυτός ο αριθμός δεν αλλάζει. Διάλεξε άδειο τετράγωνο.', 'This number is fixed. Pick an empty square.') : L('Αυτός ο αριθμός είναι σωστός', 'This number is correct'), 2000);
   if (!store.get('seenS', false)) { store.set('seenS', true); tip(''); }
   if (notes) {
@@ -102,7 +105,7 @@ function after(ks) {
 }
 function erase() {
   typedD = 0;
-  if (S.done) return; lit = null;
+  if (S.done) return; clearHint();
   if (given(cur) || locked(cur)) return val(cur) && toast(given(cur) ? L('Αυτός ο αριθμός δεν αλλάζει', 'This number is fixed') : L('Αυτός ο αριθμός είναι σωστός', 'This number is correct'), 1600);
   if (!val(cur) && !S.n[cur]) return;
   remember(); delete S.v[cur]; delete S.n[cur]; wrong.delete(cur); play('del'); save(); draw();
@@ -110,46 +113,82 @@ function erase() {
 function undo() {
   typedD = 0;
   if (!past.length || S.done) return;
-  [S.v, S.n, S.shown, cur] = JSON.parse(past.pop()); wrong.clear(); lit = null; play('del'); save(); draw();
+  [S.v, S.n, S.shown, cur] = JSON.parse(past.pop()); wrong.clear(); clearHint(); play('del'); save(); draw();
 }
 function win() {
-  S.done = true; past = []; lit = null; wrong.clear(); save(); play('win'); draw();
+  S.done = true; past = []; clearHint(); wrong.clear(); save(); play('win'); draw();
   const solved = P;
   setTimeout(() => {
     if (P !== solved || !S.done) return;
-    const list = SUDOKU[P.id[0]], next = list.slice(list.indexOf(P) + 1).concat(list, ALL).find(p => p !== P && !progress(p).done), k = S.shown.length;
+    const list = SUDOKU[P.id[0]], next = list.slice(list.indexOf(P) + 1).concat(list, ALL).find(p => p !== P && !progress(p).done), helped = S.helped || S.shown.length;
     dialog(L('Το έλυσες!', 'Solved!'), `<div class="win"><div class="stamp" aria-hidden="true">${[...L('ΜΠΡΑΒΟ', 'BRAVO!')].map(c => `<span>${c}</span>`).join('')}</div>
-      <strong>${L('Μπράβο!', 'Well done!')}</strong><p>${!k ? L('Το έλυσες χωρίς καμία βοήθεια.', 'You solved it without any help.') : L('Το σουντόκου ολοκληρώθηκε.', 'The sudoku is complete.')}</p><br>
+      <strong>${L('Μπράβο!', 'Well done!')}</strong><p>${!helped ? L('Το έλυσες χωρίς καμία βοήθεια.', 'You solved it without any help.') : L('Το σουντόκου ολοκληρώθηκε.', 'The sudoku is complete.')}</p><br>
       ${next ? `<button class="primary big" data-go="${next.id}">${L('Επόμενο', 'Next')}: ${nameOf(next.id)}</button>` : ''}
       <button class="plain" data-act="home">${L('Όλα τα σουντόκου', 'All puzzles')}</button></div>`);
   }, 900);
 }
 
 /* ---------- Βοήθεια ---------- */
-// Βρίσκει το επόμενο λογικό βήμα και εξηγεί το γιατί, αντί να δίνει απλώς τη λύση.
-function findStep() {
-  const where = { box: ['κουτί', 'box'], row: ['γραμμή', 'row'], col: ['στήλη', 'column'] };
-  const here = t => L(t === 'box' ? 'αυτό το κουτί' : `αυτή τη ${where[t][0]}`, `this ${where[t][1]}`);
+const KIND = { box: ['κουτί', 'box'], row: ['γραμμή', 'row'], col: ['στήλη', 'column'] };
+const here = t => L(t === 'box' ? 'αυτό το κουτί' : `αυτή τη ${KIND[t][0]}`, `this ${KIND[t][1]}`);
+const inThe = t => L(t === 'box' ? 'στο κουτί' : `στη ${KIND[t][0]}`, `in the ${KIND[t][1]}`);
+// Ένας αριθμός που μπαίνει τώρα, και το γιατί.
+function findNumber() {
   for (const { t, u } of units) { const e = u.filter(i => !val(i)); if (e.length === 1) return { i: e[0], u, why: L(`Σε ${here(t)} λείπει μόνο ένας αριθμός. Ποιος είναι;`, `Only one number is missing in ${here(t)}. Which one?`) }; }
-  for (const { t, u } of units) for (let d = 1; d <= N; d++) { const e = u.filter(i => cands(i).includes(d)); if (e.length === 1) return { i: e[0], u, why: L(`Σε ${here(t)}, το ${d} χωράει μόνο εδώ.`, `In ${here(t)}, ${d} fits only here.`) }; }
-  for (let i = 0; i < N * N; i++) if (cands(i).length === 1) return { i, u: [...peers[i]], why: L('Εδώ χωράει μόνο ένας αριθμός. Κοίτα τη γραμμή, τη στήλη και το κουτί.', 'Only one number fits here. Look at the row, column and box.') };
-  const i = range(N * N).filter(i => !val(i)).sort((a, b) => cands(a).length - cands(b).length)[0];
-  return { i, u: [...peers[i]], why: L(`Δύσκολο σημείο! Εδώ χωράνε μόνο: ${cands(i).join(', ')}. Κράτα σημειώσεις.`, `Tricky spot! Only these fit here: ${cands(i).join(', ')}. Use notes.`) };
+  for (const { t, u } of units) for (let d = 1; d <= N; d++) {
+    const e = u.filter(i => cands(i).includes(d));
+    if (e.length === 1) return { i: e[0], u, why: u.filter(i => fits(i).includes(d)).length > 1 ? L(`Με όσα βρήκαμε πριν, σε ${here(t)} το ${d} χωράει μόνο εδώ.`, `From what we found before, in ${here(t)} ${d} fits only here.`) : L(`Σε ${here(t)}, το ${d} χωράει μόνο εδώ.`, `In ${here(t)}, ${d} fits only here.`) };
+  }
+  for (let i = 0; i < N * N; i++) { const c = cands(i); if (c.length === 1) return { i, u: [...peers[i]], why: fits(i).length > 1 ? L(`Με όσα βρήκαμε πριν, εδώ μένει μόνο το ${c[0]}.`, `From what we found before, only ${c[0]} is left here.`) : L('Εδώ χωράει μόνο ένας αριθμός. Κοίτα τη γραμμή, τη στήλη και το κουτί.', 'Only one number fits here. Look at the row, column and box.') }; }
+  return null;
 }
+// Στα δύσκολα, πριν μπει αριθμός πρέπει πρώτα να αποκλειστεί κάτι. Ίδιες τεχνικές με το tools/sudoku.py.
+function findCross() {
+  const all = range(N * N).map(cands), found = [];
+  const add = (hot, u, ds, out, why) => { const o = out.filter(i => all[i].some(d => ds.includes(d))); if (o.length) found.push({ hot, u, ds, out: o, why }); };
+  for (const a of units) for (let d = 1; d <= N; d++) {
+    const s = a.u.filter(i => all[i].includes(d)); if (s.length < 2) continue;
+    for (const b of units) if (b !== a && s.every(i => b.u.includes(i))) add(s, b.u, [d], b.u.filter(i => !s.includes(i)),
+      L(`Σε ${here(a.t)}, το ${d} μπαίνει μόνο στα κίτρινα. Άρα δεν μπαίνει αλλού ${inThe(b.t)}.`, `In ${here(a.t)}, ${d} fits only in the yellow squares. So it goes nowhere else ${inThe(b.t)}.`));
+  }
+  for (const k of [2, 3]) for (const { t, u } of units) {
+    const free = u.filter(i => all[i].length), go = (from, pick) => {
+      if (pick.length === k) {
+        const ds = [...new Set(pick.flatMap(i => all[i]))].sort();
+        if (ds.length === k) add(pick, u, ds, free.filter(i => !pick.includes(i)), L(`Τα κίτρινα θα πάρουν τα ${ds.slice(0, -1).join(', ')} και ${ds.at(-1)}. Άρα αυτά δεν μπαίνουν αλλού ${inThe(t)}.`, `The yellow squares will take ${ds.slice(0, -1).join(', ')} and ${ds.at(-1)}. So these go nowhere else ${inThe(t)}.`));
+        return;
+      }
+      for (let x = from; x < free.length; x++) if (all[free[x]].length <= k) go(x + 1, [...pick, free[x]]);
+    };
+    go(0, []);
+  }
+  // Καλύτερα εκείνος ο αποκλεισμός που δίνει αμέσως αριθμό.
+  const keep = S.x || {};
+  const best = found.find(f => { S.x = crossed(keep, f); return findNumber(); }) || found[0];
+  S.x = keep; return best;
+}
+const crossed = (x, f) => { const n = { ...x }; for (const i of f.out) n[i] = [...new Set([...(n[i] || []), ...f.ds])]; return n; };
 const markWrong = () => { wrong = new Set(range(N * N).filter(i => val(i) && !good(i))); return wrong.size; };
 const HELP = {
   step() {
     if (markWrong()) { draw(); return toast(L('Διόρθωσε πρώτα τα κόκκινα', 'Fix the red numbers first'), 3000); }
-    const s = findStep(); cur = s.i; lit = s.u; notes = false; tip(s.why); draw();
+    clearHint(); S.helped = true; notes = false;
+    const s = findNumber();
+    if (s) { cur = s.i; lit = s.u; tip(s.why); save(); return draw(); }
+    const f = findCross();
+    remember(); S.x = crossed(S.x, f); lit = f.u; hot = f.hot; cur = f.hot[0];
+    for (const i of f.out) if (S.n[i]) { S.n[i] = S.n[i].filter(d => !f.ds.includes(d)); if (!S.n[i].length) delete S.n[i]; }
+    tip(f.why, true); save(); draw();
   },
   number() {
-    if (locked(cur)) cur = findStep().i;
+    clearHint(); S.helped = true;
+    if (given(cur) || good(cur)) cur = range(N * N).find(i => val(i) && !good(i)) ?? findNumber()?.i ?? range(N * N).find(i => !val(i));
     remember(); put(cur, +P.s[cur]); S.shown.push(cur); after([cur]);
   },
-  check() { const n = markWrong(); draw(); toast(!n ? L('Ως εδώ όλα σωστά!', 'All correct so far!') : n === 1 ? L('Ένα λάθος, με κόκκινο χρώμα', 'One mistake, shown in red') : L(`${n} λάθη, με κόκκινο χρώμα`, `${n} mistakes, shown in red`), 3500); },
+  check() { S.helped = true; save(); const n = markWrong(); draw(); toast(!n ? L('Ως εδώ όλα σωστά!', 'All correct so far!') : n === 1 ? L('Ένα λάθος, με κόκκινο χρώμα', 'One mistake, shown in red') : L(`${n} λάθη, με κόκκινο χρώμα`, `${n} mistakes, shown in red`), 3500); },
   fill() {
     if (markWrong()) { draw(); return toast(L('Διόρθωσε πρώτα τα κόκκινα', 'Fix the red numbers first'), 3000); }
-    remember(); for (let i = 0; i < N * N; i++) if (!val(i)) S.n[i] = cands(i); save(); draw();
+    clearHint(); remember(); S.helped = true; for (let i = 0; i < N * N; i++) if (!val(i)) S.n[i] = cands(i); save(); draw();
   }
 };
 function showHelp() {
@@ -194,7 +233,7 @@ function drawHome() {
   if (target) { $('resume').dataset.go = target.id; $('resume').innerHTML = `${mini(target, progress(target))}<span>${open ? L('Συνέχισε', 'Continue') : last ? L('Παίξε το επόμενο', 'Play the next one') : L('Ξεκίνα να παίζεις', 'Start playing')}<small>${nameOf(target.id)}</small></span>`; }
   $('levels').innerHTML = Object.keys(SUDOKU).map(l => { const t = L(...NAMES[l]); return `<button data-level="${l}" aria-pressed="${l === cfg.sLevel}">${t[0]}<small>${t[1] ? t[1] + ' · ' : ''}${L(`${SUDOKU[l].filter(p => progress(p).done).length} από ${SUDOKU[l].length}`, `${SUDOKU[l].filter(p => progress(p).done).length} of ${SUDOKU[l].length}`)}</small></button>`; }).join('');
   $('tiles').innerHTML = SUDOKU[cfg.sLevel].map((p, i) => {
-    const s = progress(p), part = !s.done && Object.keys(s.v).length;
+    const s = progress(p), part = !s.done && Object.keys(s.v).length + Object.keys(s.n).length;
     return `<button class="tile ${s.done ? 'done' : part ? 'part' : ''}" data-go="${p.id}" aria-label="${nameOf(p.id)}${s.done ? L(', λυμένο', ', solved') : part ? L(', μισό', ', started') : ''}">${mini(p, s)}<b>${i + 1}</b>${s.done ? '<small><svg><use href="#i-check"/></svg></small>' : ''}</button>`;
   }).join('');
 }
@@ -208,8 +247,8 @@ const canReload = () => !P;
 
 /* ---------- Χειρισμός ---------- */
 const ACT = {
-  settings: showSettings, how: showHow, help: showHelp, close: closeDlg, home: goHome, erase, undo, tip: endTip,
-  notes() { notes = !notes; typedD = 0; lit = null; tip(''); draw(); if (notes) toast(L('Σημειώσεις: οι αριθμοί γράφονται μικροί', 'Notes: numbers are written small'), 2000); },
+  settings: showSettings, how: showHow, help: showHelp, close: closeDlg, home: goHome, erase, undo, tip: endTip, more: () => HELP.step(),
+  notes() { notes = !notes; typedD = 0; clearHint(); tip(''); draw(); if (notes) toast(L('Σημειώσεις: οι αριθμοί γράφονται μικροί', 'Notes: numbers are written small'), 2000); },
   restart() { dialog(L('Από την αρχή;', 'Start again?'), `<p>${L(`Θα σβηστούν όλα όσα έγραψες στο ${nameOf(P.id)}.`, `Everything you wrote in ${nameOf(P.id)} will be erased.`)}</p><button class="opt" data-act="wipe">${L('Ναι, σβήσ\' τα', 'Yes, erase it')}</button><button class="opt" data-act="close">${L('Όχι, άσ\' τα όπως είναι', 'No, keep it')}</button>`); },
   wipe() { store.set('s:' + P.id, { g: P.g, v: {}, n: {}, shown: [], done: false }); closeDlg(); openPuzzle(P.id); }
 };
@@ -219,13 +258,13 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.act) ACT[d.act]();
   else if (d.d) type(+d.d);
-  else if (d.i) { if (S.done) return; if (lit) { lit = null; tip(''); } cur = +d.i; typedD = 0; draw(); }
+  else if (d.i) { if (S.done) return; clearHint(); cur = +d.i; typedD = 0; draw(); }
   else if (d.help) { closeDlg(); HELP[d.help](); }
   else if (d.go) { if (location.hash.slice(1) === d.go) route(); else if (P) { history.replaceState(null, '', '#' + d.go); route(); } else { fromHome = true; location.hash = d.go; } }
   else if (d.level) { cfg.sLevel = d.level; saveCfg(); drawHome(); }
   else if (d.set) {
     setOption(b);
-    if (d.set === 'lang') { applyLang(); lit = null; if (P) firstTip(); if (P) document.querySelector('.erase span').textContent = L('Σβήσε', 'Erase'); else drawHome(); showSettings(); }
+    if (d.set === 'lang') { applyLang(); clearHint(); if (P) firstTip(); if (P) document.querySelector('.erase span').textContent = L('Σβήσε', 'Erase'); else drawHome(); showSettings(); }
     if (P) { fit(); draw(); }
   }
 });
@@ -234,7 +273,7 @@ document.addEventListener('keydown', e => {
   const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -N, ArrowDown: N }[e.key];
   if (m) {
     e.preventDefault(); const t = cur + m;
-    if (t >= 0 && t < N * N && (Math.abs(m) > 1 || Math.floor(t / N) === Math.floor(cur / N))) { cur = t; lit = null; typedD = 0; draw(); }
+    if (t >= 0 && t < N * N && (Math.abs(m) > 1 || Math.floor(t / N) === Math.floor(cur / N))) { cur = t; clearHint(); typedD = 0; draw(); }
   } else if (/^[1-9]$/.test(e.key) && +e.key <= N) { typedD = 0; type(+e.key); }
   else if (['Backspace', 'Delete', '0'].includes(e.key)) { e.preventDefault(); erase(); }
   else if (/^[nνNΝ]$/.test(e.key)) ACT.notes();
