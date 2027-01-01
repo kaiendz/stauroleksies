@@ -7,7 +7,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('stavro:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('stavro:' + k, JSON.stringify(v)); } catch { /* ιδιωτική περιήγηση */ } }
 };
-const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, read: false, voice: '', rate: .95, dark: false, scene: 'kafeneio', level: 'E', last: null, lang: 'el', game: null, sLevel: 'e', sLast: null, sAuto: true }, store.get('cfg', {}));
+const cfg = Object.assign({ size: 1, letters: 'smart', auto: true, sound: true, haptic: true, read: false, voice: '', rate: .95, dark: false, scene: 'kafeneio', level: 'E', last: null, lang: 'el', game: null, sLevel: 'e', sLast: null, sAuto: true, tMode: 'cpu', tLevel: 'e', tGoal: 3, tSlow: false, tLast: null }, store.get('cfg', {}));
 const saveCfg = () => store.set('cfg', cfg);
 // Τα σταυρόλεξα είναι μόνο στα ελληνικά. Το μενού και το σουντόκου μιλούν και αγγλικά.
 const GREEK = document.documentElement.hasAttribute('data-greek');

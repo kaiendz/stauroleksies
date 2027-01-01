@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="el" data-size="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Τάβλι</title>
+<meta name="description" content="Τάβλι, Πόρτες, με μεγάλα πούλια. Με τον υπολογιστή ή δύο παίκτες. Ελληνικά και αγγλικά.">
+<meta name="theme-color" content="#143c2f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Παιχνίδια">
+<meta property="og:title" content="Τάβλι">
+<meta property="og:description" content="Τάβλι, Πόρτες, με μεγάλα πούλια. Με τον υπολογιστή ή δύο παίκτες. Ελληνικά και αγγλικά.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/commissioner-greek-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM14 6.500l3.500 3.500"/></symbol>
+  <symbol id="i-erase" viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/></symbol>
+</svg>
+
+<main id="home" hidden>
+  <header class="top bar">
+    <a class="ghost" href="./"><svg><use href="#i-back"/></svg><span data-en="Games">Παιχνίδια</span></a>
+    <h1 data-en="Tavli">Τάβλι</h1>
+    <button class="ghost" data-act="settings"><svg><use href="#i-gear"/></svg><span data-en="Settings">Ρυθμίσεις</span></button>
+  </header>
+  <div class="scene" aria-hidden="true"></div>
+  <div class="wrap">
+    <button id="resume" class="primary big" data-act="resume"></button>
+    <div id="opts"></div>
+    <button id="begin" data-act="begin" data-en="Start a match">Ξεκίνα ματς</button>
+    <p id="tstats"></p>
+    <div class="row"><button class="plain" data-act="how" data-en="How to play">Πώς παίζεται</button></div>
+  </div>
+</main>
+
+<main id="game" class="tavli" hidden>
+  <header class="top bar">
+    <button class="ghost" data-act="home"><svg><use href="#i-back"/></svg><span data-en="Back">Πίσω</span></button>
+    <div class="ttl"><h1 id="tscore"></h1><small id="tgoal"></small></div>
+    <button class="ghost" data-act="settings" aria-label="Ρυθμίσεις" data-en-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  </header>
+  <div class="tplay">
+    <div class="board" id="tboard"><div id="tav"><div id="pts"></div><div id="ghosts" aria-hidden="true"></div><div id="men" aria-hidden="true"></div></div></div>
+    <div class="pad" id="tpad">
+      <p id="tmsg" role="status"></p>
+      <div class="tacts"><div id="dice" role="img"></div>
+        <button id="tundo" class="tb" data-act="undo"><svg><use href="#i-undo"/></svg><span data-en="Undo">Αναίρεση</span></button>
+        <button id="thelp" class="tb" data-act="hint"><svg><use href="#i-help"/></svg><span data-en="Help">Βοήθεια</span></button>
+        <button id="main" class="primary" data-act="main"></button></div>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dhead"><h2 id="dlgTitle" tabindex="-1" autofocus></h2><button data-act="close" class="plain" data-en="Close">Κλείσιμο</button></div>
+  <div id="dlgBody"></div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<noscript><p style="padding:2rem">Για να παίξεις, ενεργοποίησε τη JavaScript στον περιηγητή σου.</p></noscript>
+<script src="common.js"></script>
+<script src="tavli-net.js"></script>
+<script src="tavli-engine.js"></script>
+<script src="tavli.js"></script>
+</body>
+</html>

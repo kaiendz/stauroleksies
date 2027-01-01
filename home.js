@@ -11,7 +11,12 @@ const GAMES = [
   { id: 'sudoku', href: 'sudoku.html', prefix: 's:', total: 160, last: 'sLast', name: ['Σουντόκου', 'Sudoku'],
     text: ['Αριθμοί και λογική', 'Numbers and logic'],
     title: id => `${L('Σουντόκου', 'Sudoku')}, ${L(...SUDO[id[0]])} ${id.slice(1)}`,
-    art: '<path class="a" d="M6 6h52v52H6z"/><path class="l" d="M23.300 6v52M40.700 6v52M6 23.300h52M6 40.700h52"/><text x="14.700" y="19.500">5</text><text x="49.300" y="19.500">3</text><text x="32" y="37">7</text><text x="14.700" y="54">1</text><text x="49.300" y="54">9</text>' }
+    art: '<path class="a" d="M6 6h52v52H6z"/><path class="l" d="M23.300 6v52M40.700 6v52M6 23.300h52M6 40.700h52"/><text x="14.700" y="19.500">5</text><text x="49.300" y="19.500">3</text><text x="32" y="37">7</text><text x="14.700" y="54">1</text><text x="49.300" y="54">9</text>' },
+  { id: 'tavli', href: 'tavli.html', prefix: 't:', last: 'tLast', name: ['Τάβλι', 'Tavli'],
+    text: ['Πόρτες', 'Greek backgammon'],
+    title: () => L('Τάβλι, Πόρτες', 'Tavli (backgammon)'),
+    count() { const s = store.get('tstats', { won: 0 }); return L(`Νίκες: ${s.won}`, `Matches won: ${s.won}`); },
+    art: '<path class="a" d="M6 6h52v52H6z"/><path d="M8 6h12l-6 30zM26 6h12l-6 30zM44 6h12l-6 30zM17 58h12l-6-30zM35 58h12l-6-30z" fill="#8e2f25"/><circle cx="23" cy="50" r="7" fill="#fffaf0" stroke="#22201a" stroke-width="1.500"/><circle cx="23" cy="37" r="7" fill="#fffaf0" stroke="#22201a" stroke-width="1.500"/><circle cx="50" cy="14" r="7" fill="#22201a" stroke="#fffaf0" stroke-width="1.500"/>' }
 ];
 function solved(g) {
   let n = 0;
@@ -22,10 +27,10 @@ function render() {
   applyLang(); document.title = L('Παιχνίδια', 'Games');
   // Όποιος έπαιζε πριν φτιαχτεί το μενού είχε μόνο σταυρόλεξα.
   const g = GAMES.find(x => x.id === (cfg.game || (cfg.last ? 'crossword' : ''))), id = g && cfg[g.last], s = id && store.get(g.prefix + id, null);
-  $('resume').hidden = !id || !!s?.done;
+  $('resume').hidden = !id || !!s?.done || (g.id === 'tavli' && !s);
   if (!$('resume').hidden) { $('resume').href = `${g.href}#${id}`; $('resume').innerHTML = `<span>${L('Συνέχισε', 'Continue')}<small>${g.title(id)}</small></span><svg><use href="#i-next"/></svg>`; }
   $('games').innerHTML = GAMES.map(g => `<a class="gcard" href="${g.href}"><svg class="art" viewBox="0 0 64 64" aria-hidden="true">${g.art}</svg>
-    <span><b>${L(...g.name)}</b><span>${L(...g.text)}</span><small>${L(`Λυμένα: ${solved(g)} από ${g.total}`, `Solved: ${solved(g)} of ${g.total}`)}</small></span></a>`).join('');
+    <span><b>${L(...g.name)}</b><span>${L(...g.text)}</span><small>${g.count ? g.count() : L(`Λυμένα: ${solved(g)} από ${g.total}`, `Solved: ${solved(g)} of ${g.total}`)}</small></span></a>`).join('');
   $('lang').innerHTML = [['el', 'Ελληνικά'], ['en', 'English']].map(([v, t]) => `<button data-set="lang" data-v='"${v}"' lang="${v}" aria-pressed="${cfg.lang === v}">${t}</button>`).join('');
   document.querySelector('[data-act=install]').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 }
